@@ -39,6 +39,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Show a notification when a new serial device appears. On by default.
+    @Published var notifyOnNewDevice: Bool {
+        didSet {
+            guard oldValue != notifyOnNewDevice else { return }
+            UserDefaults.standard.set(notifyOnNewDevice, forKey: Keys.notifyOnNewDevice)
+        }
+    }
+
     /// Baud rate the Serial Monitor uses when it opens a port.
     @Published var defaultBaud: Int {
         didSet {
@@ -67,11 +75,15 @@ final class AppModel: ObservableObject {
         static let showVirtualPorts = "showVirtualPorts"
         static let showBluetoothPorts = "showBluetoothPorts"
         static let defaultBaud = "defaultBaud"
+        static let notifyOnNewDevice = "notifyOnNewDevice"
     }
 
     private var timer: Timer?
     private var toastWorkItem: DispatchWorkItem?
     private var isSyncingLoginItem = false
+    /// Paths seen on the last refresh. Nil before the first refresh, so the
+    /// ports that already exist at launch do not trigger a notification.
+    private var knownPaths: Set<String>?
 
     init() {
         let defaults = UserDefaults.standard
@@ -80,6 +92,12 @@ final class AppModel: ObservableObject {
         showBluetoothPorts = defaults.bool(forKey: Keys.showBluetoothPorts)
         let savedBaud = defaults.integer(forKey: Keys.defaultBaud)
         defaultBaud = savedBaud > 0 ? savedBaud : 115200
+        // Notifications are on by default; respect an explicit "off".
+        if let savedNotify = defaults.object(forKey: Keys.notifyOnNewDevice) as? Bool {
+            notifyOnNewDevice = savedNotify
+        } else {
+            notifyOnNewDevice = true
+        }
 
         refresh()
 
@@ -123,9 +141,22 @@ final class AppModel: ObservableObject {
 
     // MARK: - Refresh
 
-    /// Read the current port list from IOKit.
+    /// Read the current port list from IOKit. New visible devices get a toast
+    /// in the popover and, when enabled, a system notification.
     func refresh() {
         let found = SerialDiscovery.allDevices()
+
+        if let known = knownPaths {
+            let newDevices = found.filter { !known.contains($0.path) && passesFilters($0) }
+            for device in newDevices {
+                showToast("New device: \(device.name)")
+                if notifyOnNewDevice {
+                    DeviceNotifier.shared.notifyNewDevice(device)
+                }
+            }
+        }
+        knownPaths = Set(found.map { $0.path })
+
         if found != devices {
             devices = found
         }

@@ -92,7 +92,7 @@ struct MonitorWindowView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: device?.category.symbolName ?? "cable.connector")
+            Image(systemName: device?.category.symbolName ?? "waveform.path")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {

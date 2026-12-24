@@ -19,8 +19,9 @@ struct SerialBarApp: App {
     }
 
     var body: some Scene {
-        // Menu bar item with a custom label: a DB9 serial port icon drawn by
-        // StatusIcon, plus the number of connected serial devices.
+        // Menu bar item with a custom label: a serial port icon drawn by
+        // StatusIcon (it covers USB, Bluetooth and virtual ports, so a USB
+        // logo would be too narrow), plus the number of connected devices.
         MenuBarExtra {
             PopoverView()
                 .environmentObject(model)
@@ -57,6 +58,8 @@ struct SerialBarApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // Ask for notification permission once (for new-device alerts).
+        DeviceNotifier.shared.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

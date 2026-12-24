@@ -33,6 +33,9 @@ struct SettingsView: View {
                 ))
                 .help("Start serialBar automatically when you log in")
 
+                Toggle("Notify when a new serial device connects", isOn: $model.notifyOnNewDevice)
+                    .help("Show a system notification and a toast when a new serial port appears. macOS asks for notification permission the first time.")
+
                 if let error = model.launchAtLoginError {
                     Text(error)
                         .font(.system(size: 11))

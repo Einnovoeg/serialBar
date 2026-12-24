@@ -313,7 +313,12 @@ enum TerminalLauncher {
         clear
         echo "serialBar: screen \(escapedPath) \(baud)"
         echo "To quit screen: press Ctrl-A, then K, then Y."
-        exec screen \(escapedPath) \(baud)
+        # Remember this Terminal tab so the window can close when screen ends.
+        SERIALBAR_TTY="$(tty)"
+        screen \(escapedPath) \(baud)
+        # screen has ended: close this Terminal window, then finish the script.
+        osascript -e "tell application \"Terminal\" to close (first window whose selected tab's tty is \"$SERIALBAR_TTY\")" >/dev/null 2>&1 &
+        exit 0
         """
 
         do {

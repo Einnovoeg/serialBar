@@ -45,9 +45,13 @@ struct PopoverView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "cable.connector")
-                .font(.system(size: 18, weight: .semibold))
+            Image(nsImage: StatusIcon.template)
+                .renderingMode(.template)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 24, height: 24)
                 .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("serialBar")
                     .font(.system(size: 14, weight: .semibold))
@@ -111,9 +115,13 @@ struct PopoverView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "cable.connector")
-                .font(.system(size: 30))
+            Image(nsImage: StatusIcon.template)
+                .renderingMode(.template)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 36, height: 36)
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             Text("No serial devices connected")
                 .font(.system(size: 13, weight: .medium))
             Text("Plug in a USB-serial board or adapter. The list updates by itself every 2 seconds.")
@@ -151,6 +159,9 @@ struct PopoverView: View {
                     .frame(width: 24, height: 24)
             }
             .help("Open Buy Me a Coffee in your browser to support serialBar")
+            IconButton(systemName: "power", help: "Quit serialBar") {
+                NSApp.terminate(nil)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

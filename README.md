@@ -30,18 +30,23 @@ cannot be read from USB.
   RTS switches, time stamps, autoscroll, clear, copy log, save log, and a
   send field with a line ending choice (none, LF, CR, CRLF).
 - **Terminal**: opens Terminal.app with `screen <port> <baud>` in one click.
-  No Automation permission prompt.
+  The Terminal window closes by itself when you quit screen. No Automation
+  permission prompt.
 - **Reset**: pulses the RTS line to reset most ESP32 and similar boards.
   DTR/RTS can also be toggled by hand in the monitor.
 - **Firmware tips**: each device family lists short tips, such as how to
   enter download mode or which tool flashes the board.
 - **Menu bar count**: the menu bar item is a DB9 serial port icon and shows
-  how many USB serial devices are connected.
+  how many serial devices are visible.
+- **New device alert**: when a new serial device appears, you get a system
+  notification and a toast in the popover. Turn it off in Settings.
+- **Quit**: the power button in the popover footer quits serialBar.
 - **Command line**: `serialBar --list` and `serialBar --json` print the same
   facts for scripts and bug reports. Run `serialBar --help` for usage.
 - **Settings**: turn system ports, virtual ports and Bluetooth serial ports
   on or off (all off by default to keep the list clean), choose the default
-  baud rate, and start serialBar at login.
+  baud rate, turn new-device notifications on or off, and start serialBar at
+  login.
 
 Every control has a tooltip on hover.
 
@@ -138,6 +143,8 @@ fix them is welcome: open an issue or a pull request on
   Copy the device report from the app and open an issue to add yours.
 - **Accessibility and localisation.** Labels are English only. Screen reader
   labels exist for links and buttons, but were not tested with VoiceOver.
+- **New-device notifications.** The permission prompt and the Settings switch
+  work. The banner itself was not seen with a freshly plugged device yet.
 
 Please open an [issue](https://github.com/Einnovoeg/serialBar/issues) with
 your Mac model, macOS version and the "Copy Report" text. You can also fix a

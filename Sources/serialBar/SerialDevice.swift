@@ -34,14 +34,14 @@ enum DeviceCategory: String, Codable, CaseIterable {
         case .stm32:       return "square.stack.3d.up"
         case .microbit:    return "square.grid.3x3"
         case .teensy:      return "hare"
-        case .ftdi:        return "cable.connector"
-        case .siliconLabs: return "cable.connector.horizontal"
-        case .wch:         return "cable.connector"
-        case .prolific:    return "cable.connector"
-        case .usbUart:     return "cable.connector"
+        case .ftdi:        return "waveform.path"
+        case .siliconLabs: return "waveform.path.ecg"
+        case .wch:         return "waveform.path"
+        case .prolific:    return "waveform.path"
+        case .usbUart:     return "waveform.path"
         case .bluetooth:   return "wave.3.right"
         case .systemPort:  return "gearshape"
-        case .generic:     return "cable.connector"
+        case .generic:     return "waveform.path"
         }
     }
 }
