@@ -3,7 +3,7 @@
 // The menu bar popover: header, device cards, empty state, footer and toast.
 // Each device card shows the hardware name, the port path and quick actions:
 // copy the port path, open the Serial Monitor, open Terminal with screen,
-// pulse RTS to reset, and expand details with firmware tips.
+// pulse RTS to reset, and expand extra USB facts.
 //
 // Every control has a `.help(...)` tooltip.
 
@@ -370,7 +370,7 @@ struct DeviceCard: View {
             ActionButton(title: "Terminal", systemImage: "terminal", help: "Open Terminal with screen on this port", action: openTerminal)
             ActionButton(title: "Reset", systemImage: "arrow.counterclockwise", help: "Run the reset sequence chosen in Settings: \(model.resetSequence.title)", action: resetBoard)
             Spacer(minLength: 0)
-            IconButton(systemName: expanded ? "chevron.up" : "chevron.down", help: expanded ? "Hide details and tips" : "Show details, USB facts and tips") {
+            IconButton(systemName: expanded ? "chevron.up" : "chevron.down", help: expanded ? "Hide device details" : "Show device details and USB facts") {
                 expandedPath = expanded ? nil : device.path
             }
         }
@@ -432,23 +432,6 @@ struct DeviceCard: View {
                 // already ends with the unique USB location.
                 ForEach(device.facts.filter { !$0.label.hasSuffix("registry path") }, id: \.self) { fact in
                     DetailRow(label: fact.label, value: fact.value)
-                }
-            }
-            if !device.notes.isEmpty {
-                Text("Firmware tips")
-                    .font(.system(size: 11, weight: .semibold))
-                    .padding(.top, 4)
-                ForEach(device.notes, id: \.self) { note in
-                    HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "lightbulb")
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(Theme.accent)
-                            .padding(.top, 2)
-                        Text(note)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
             }
             HStack(spacing: 6) {

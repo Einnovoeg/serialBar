@@ -40,8 +40,6 @@ cannot be read from USB.
 - **Reset**: runs a reset sequence on the DTR and RTS lines. Choose the
   sequence in Settings: RTS pulse, DTR pulse, DTR + RTS reset, or DTR + RTS
   download mode. DTR/RTS can also be toggled by hand in the monitor.
-- **Firmware tips**: each device family lists short tips, such as how to
-  enter download mode or which tool flashes the board.
 - **More device info**: the expanded card also lists extra facts from the
   IOKit registry: USB node name (which ends with the USB location), USB
   address, USB version, device class, max packet size, power draw,

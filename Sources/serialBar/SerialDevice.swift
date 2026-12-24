@@ -136,8 +136,6 @@ struct SerialDevice: Identifiable, Codable, Hashable {
     /// True for software-created pseudo serial ports (no USB device, no
     /// Bluetooth link). They are hidden by default.
     let isVirtual: Bool
-    /// Short firmware development tips for this device family.
-    let notes: [String]
     /// More facts from the registry: USB address, USB version, device and
     /// interface class, endpoints, power draw, registry paths and driver
     /// bundle. Shown in the expanded card and included in JSON output.

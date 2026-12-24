@@ -283,7 +283,6 @@ enum SerialDiscovery {
             isBluetooth: isBluetooth,
             isSystem: isSystem,
             isVirtual: isVirtual,
-            notes: identity.notes,
             facts: facts
         )
     }
