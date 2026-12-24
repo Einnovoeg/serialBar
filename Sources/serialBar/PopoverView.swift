@@ -87,6 +87,7 @@ struct PopoverView: View {
                     ForEach(model.visibleDevices) { device in
                         DeviceCard(
                             device: device,
+                            expandedPath: $model.expandedDevicePath,
                             onCopy: {
                                 model.copy(device.path, confirmation: "Port path copied")
                             },
@@ -107,10 +108,26 @@ struct PopoverView: View {
         }
     }
 
+    /// Largest height the device list may use. The popover grows with its
+    /// content, but never past about the middle of the screen.
+    private var maxListHeight: CGFloat {
+        let screenHeight = NSScreen.main?.visibleFrame.height ?? 900
+        // The popover starts at the top of the screen. Keep its bottom edge
+        // near the middle: subtract the header, footer and dividers.
+        return max(220, screenHeight / 2 - 110)
+    }
+
     /// Height of the device list area. Each card is about 160 points tall.
+    /// An expanded card adds its details, so the popover grows with the text
+    /// up to `maxListHeight`; only content that is longer scrolls.
     private var listHeight: CGFloat {
         let rows = CGFloat(model.visibleDevices.count)
-        return min(520, max(160, rows * 164 + 24))
+        if let expanded = model.expandedDevicePath,
+           model.visibleDevices.contains(where: { $0.path == expanded }) {
+            let expandedEstimate: CGFloat = 700
+            return min(maxListHeight, max(200, (rows - 1) * 164 + expandedEstimate + 24))
+        }
+        return min(maxListHeight, max(160, rows * 164 + 24))
     }
 
     private var emptyState: some View {
@@ -173,14 +190,17 @@ struct PopoverView: View {
 /// One port with its identity and quick actions.
 struct DeviceCard: View {
     let device: SerialDevice
+    @Binding var expandedPath: String?
     let onCopy: () -> Void
     let onMonitor: () -> Void
 
     @EnvironmentObject private var model: AppModel
-    @State private var expanded = false
     @State private var actionError: String?
 
     private var tint: Color { Theme.tint(for: device.category) }
+
+    /// True when this card is the one showing its details.
+    private var expanded: Bool { expandedPath == device.path }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -271,7 +291,7 @@ struct DeviceCard: View {
             ActionButton(title: "Reset", systemImage: "arrow.counterclockwise", help: "Pulse the RTS line to reset most development boards", action: pulseReset)
             Spacer(minLength: 0)
             IconButton(systemName: expanded ? "chevron.up" : "chevron.down", help: expanded ? "Hide details and tips" : "Show details, USB facts and tips") {
-                expanded.toggle()
+                expandedPath = expanded ? nil : device.path
             }
         }
     }

@@ -76,7 +76,7 @@ struct MonitorWindowView: View {
             Divider()
             sendBar
         }
-        .frame(minWidth: 640, minHeight: 440)
+        .frame(minWidth: 720, minHeight: 440)
         .onAppear(perform: start)
         .onDisappear { port.close() }
     }
@@ -131,41 +131,42 @@ struct MonitorWindowView: View {
     // MARK: - Toolbar
 
     private var toolbar: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 6) {
-                Text("Baud")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                Picker("Baud rate", selection: $baud) {
-                    ForEach(AppModel.baudRates, id: \.self) { rate in
-                        Text(String(rate)).tag(rate)
-                    }
+        HStack(spacing: 10) {
+            // The picker shows the rate itself; the tooltip names it, so no
+            // separate "Baud" label is needed (it used to wrap vertically).
+            Picker("Baud rate", selection: $baud) {
+                ForEach(AppModel.baudRates, id: \.self) { rate in
+                    Text(String(rate)).tag(rate)
                 }
-                .labelsHidden()
-                .frame(width: 110)
-                .help("Baud rate. Changing it reopens the port.")
-                .onChange(of: baud) { _, newValue in
-                    if port.isOpen {
-                        port.open(path: path, baud: newValue)
-                    }
+            }
+            .labelsHidden()
+            .frame(width: 110)
+            .help("Baud rate. Changing it reopens the port.")
+            .onChange(of: baud) { _, newValue in
+                if port.isOpen {
+                    port.open(path: path, baud: newValue)
                 }
             }
 
             Toggle("DTR", isOn: $port.dtr)
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                .fixedSize()
                 .help("Set the DTR handshake line. Many boards use it for reset.")
             Toggle("RTS", isOn: $port.rts)
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                .fixedSize()
                 .help("Set the RTS handshake line. It is often wired to EN or reset.")
             Toggle("Timestamps", isOn: $port.timestamps)
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                .fixedSize()
                 .help("Add the time to the start of each new line of received data.")
             Toggle("Autoscroll", isOn: $autoscroll)
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                .fixedSize()
                 .help("Scroll to the newest data as it arrives.")
 
             Spacer()
@@ -256,7 +257,13 @@ struct MonitorWindowView: View {
 
     private func saveLog() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "\(deviceName.replacingOccurrences(of: " ", with: "-")).log"
+        // Device names can contain "/" (for example "USB Serial/JTAG"), which
+        // is not allowed in a file name. Replace it and other separators.
+        let baseName = deviceName
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: " ", with: "-")
+        panel.nameFieldStringValue = "\(baseName).log"
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
         panel.title = "Save Serial Log"

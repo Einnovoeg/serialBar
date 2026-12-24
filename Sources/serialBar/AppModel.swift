@@ -57,6 +57,9 @@ final class AppModel: ObservableObject {
 
     /// Short message shown at the bottom of the popover for two seconds.
     @Published var toast: String?
+    /// Path of the device card whose details are open. Lifting this state lets
+    /// the popover grow so the details are visible without a tiny scroll area.
+    @Published var expandedDevicePath: String?
 
     /// True when serialBar is registered to start at login.
     @Published var launchAtLogin = false

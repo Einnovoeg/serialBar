@@ -30,8 +30,9 @@ cannot be read from USB.
   RTS switches, time stamps, autoscroll, clear, copy log, save log, and a
   send field with a line ending choice (none, LF, CR, CRLF).
 - **Terminal**: opens Terminal.app with `screen <port> <baud>` in one click.
-  The Terminal window closes by itself when you quit screen. No Automation
-  permission prompt.
+  No Automation permission prompt. The script asks Terminal to close its
+  window when screen exits; this closes the window on macOS but was only
+  partly checked (an old window from a test stayed open).
 - **Reset**: pulses the RTS line to reset most ESP32 and similar boards.
   DTR/RTS can also be toggled by hand in the monitor.
 - **Firmware tips**: each device family lists short tips, such as how to
@@ -145,6 +146,9 @@ fix them is welcome: open an issue or a pull request on
   labels exist for links and buttons, but were not tested with VoiceOver.
 - **New-device notifications.** The permission prompt and the Settings switch
   work. The banner itself was not seen with a freshly plugged device yet.
+- **Monitor window close.** The Serial Monitor window closed by itself twice
+  during testing on macOS 27.3 when the app was driven by accessibility tools;
+  the cause was not found. Normal use was not checked.
 
 Please open an [issue](https://github.com/Einnovoeg/serialBar/issues) with
 your Mac model, macOS version and the "Copy Report" text. You can also fix a

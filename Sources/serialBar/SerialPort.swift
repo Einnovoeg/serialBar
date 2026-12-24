@@ -34,7 +34,13 @@ final class SerialPort: ObservableObject {
         didSet { if rts != oldValue { applyModemLines() } }
     }
 
+    /// Open monitor ports, keyed by device path. The Reset action uses the
+    /// already open port instead of opening a second file handle, which would
+    /// fail with "Resource busy" while the monitor is open.
+    static var active: [String: SerialPort] = [:]
+
     private var fd: Int32 = -1
+    private var currentPath: String?
     private var readSource: DispatchSourceRead?
     private let readQueue = DispatchQueue(label: "io.github.einnovoeg.serialbar.read")
     private let maxOutput = 400_000
@@ -104,6 +110,8 @@ final class SerialPort: ObservableObject {
         tcflush(descriptor, TCIOFLUSH)
 
         fd = descriptor
+        currentPath = path
+        SerialPort.active[path] = self
         isOpen = true
         atLineStart = output.isEmpty || output.hasSuffix("\n")
         applyModemLines()
@@ -129,6 +137,27 @@ final class SerialPort: ObservableObject {
         }
         fd = -1
         isOpen = false
+        if let path = currentPath {
+            if SerialPort.active[path] === self {
+                SerialPort.active[path] = nil
+            }
+            currentPath = nil
+        }
+    }
+
+    /// Pulse the RTS line on the open port: low for 120 ms, then high again.
+    /// DTR is asserted first so ESP32 boards boot their firmware, not their
+    /// download mode. Returns nil on success or an error message on failure.
+    func pulseRTS() -> String? {
+        guard fd >= 0 else { return "The port is not open." }
+        setLine(TIOCM_DTR, on: true)
+        if !dtr { dtr = true }
+        setLine(TIOCM_RTS, on: false)
+        usleep(120_000)
+        setLine(TIOCM_RTS, on: true)
+        // Keep the RTS switch in the window in sync with the line state.
+        if !rts { rts = true }
+        return nil
     }
 
     // MARK: - Reading
@@ -278,14 +307,23 @@ enum SerialControl {
 
     /// Pulse the RTS line: low for 120 ms, then high again. On most ESP32 and
     /// similar boards RTS is wired to EN, so this resets the chip.
+    /// Uses an open Serial Monitor port when one exists for this path.
     /// Returns nil on success or an error message on failure.
     static func pulseRTS(path: String) -> String? {
+        if let openPort = SerialPort.active[path] {
+            return openPort.pulseRTS()
+        }
         let descriptor = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
         if descriptor < 0 {
             let code = errno
             return "Cannot open \((path as NSString).lastPathComponent): \(String(cString: strerror(code)))."
         }
         defer { Darwin.close(descriptor) }
+
+        // Assert DTR first: on ESP32 USB-Serial/JTAG this selects normal boot
+        // mode, so the following RTS pulse resets into firmware, not download.
+        var dtrBit = Int32(TIOCM_DTR)
+        _ = ioctl(descriptor, UInt(TIOCMBIS), &dtrBit)
 
         var low = Int32(TIOCM_RTS)
         _ = ioctl(descriptor, UInt(TIOCMBIC), &low)
@@ -313,11 +351,10 @@ enum TerminalLauncher {
         clear
         echo "serialBar: screen \(escapedPath) \(baud)"
         echo "To quit screen: press Ctrl-A, then K, then Y."
-        # Remember this Terminal tab so the window can close when screen ends.
-        SERIALBAR_TTY="$(tty)"
         screen \(escapedPath) \(baud)
-        # screen has ended: close this Terminal window, then finish the script.
-        osascript -e "tell application \"Terminal\" to close (first window whose selected tab's tty is \"$SERIALBAR_TTY\")" >/dev/null 2>&1 &
+        # screen has ended: close this Terminal window. After screen exits the
+        # window title shows this script name, which contains "serialBar-".
+        osascript -e 'tell application "Terminal" to close (every window whose name contains "serialBar-")' >/dev/null 2>&1 &
         exit 0
         """
 

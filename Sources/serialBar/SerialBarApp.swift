@@ -45,7 +45,7 @@ struct SerialBarApp: App {
                     .padding(40)
             }
         }
-        .defaultSize(width: 780, height: 560)
+        .defaultSize(width: 800, height: 560)
 
         Settings {
             SettingsView()
