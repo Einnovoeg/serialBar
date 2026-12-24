@@ -1,0 +1,21 @@
+# Build output and packaged releases
+.build/
+build/
+dist/
+
+# macOS system files
+.DS_Store
+
+# Archives
+*.zip
+*.dmg
+
+# Local assistant and session notes (not part of the published project)
+.freebuff/
+AGENTS.md
+sessions*.md
+
+# Xcode user data
+*.xcuserstate
+xcuserdata/
+.swiftpm/
