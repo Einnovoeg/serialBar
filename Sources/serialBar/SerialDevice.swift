@@ -89,6 +89,14 @@ enum USBSpeed: String, Codable {
     }
 }
 
+/// One extra hardware fact read from the IOKit registry. These facts help tell
+/// two identical boards apart (for example USB address, interface class or
+/// the registry node name with its USB location).
+struct DeviceFact: Codable, Hashable {
+    let label: String
+    let value: String
+}
+
 /// One serial port together with the USB device that provides it.
 struct SerialDevice: Identifiable, Codable, Hashable {
     /// The callout device path, for example `/dev/cu.usbmodem123401`. The path
@@ -130,6 +138,10 @@ struct SerialDevice: Identifiable, Codable, Hashable {
     let isVirtual: Bool
     /// Short firmware development tips for this device family.
     let notes: [String]
+    /// More facts from the registry: USB address, USB version, device and
+    /// interface class, endpoints, power draw, registry paths and driver
+    /// bundle. Shown in the expanded card and included in JSON output.
+    let facts: [DeviceFact]
 
     var id: String { path }
 
@@ -159,6 +171,12 @@ struct SerialDevice: Identifiable, Codable, Hashable {
         if let usbSpeed { lines.append("USB speed: \(usbSpeed.title)") }
         if let driver { lines.append("Driver: \(driver)") }
         if let locationText { lines.append("USB location: \(locationText)") }
+        if !facts.isEmpty {
+            lines.append("More device info:")
+            for fact in facts {
+                lines.append("  \(fact.label): \(fact.value)")
+            }
+        }
         return lines.joined(separator: "\n")
     }
 }

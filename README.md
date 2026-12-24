@@ -38,6 +38,12 @@ cannot be read from USB.
   download mode. DTR/RTS can also be toggled by hand in the monitor.
 - **Firmware tips**: each device family lists short tips, such as how to
   enter download mode or which tool flashes the board.
+- **More device info**: the expanded card also lists extra facts from the
+  IOKit registry: USB node name (which ends with the USB location), USB
+  address, USB version, device class, max packet size, power draw,
+  configuration, interface number, interface class, endpoint count, serial
+  type and driver bundle. They help tell two identical boards apart. The full
+  registry paths are in Copy Report and `--json` (and in `--list`).
 - **Menu bar count**: the menu bar item is a DB9 serial port icon and shows
   how many serial devices are visible.
 - **New device alert**: when a new serial device appears, you get a system

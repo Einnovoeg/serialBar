@@ -105,6 +105,12 @@ enum CLI {
         if let location = device.locationText {
             lines.append("  Where:   USB location \(location)")
         }
+        if !device.facts.isEmpty {
+            lines.append("  More info:")
+            for fact in device.facts {
+                lines.append("    \(fact.label): \(fact.value)")
+            }
+        }
         return lines.joined(separator: "\n")
     }
 

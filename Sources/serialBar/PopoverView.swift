@@ -343,6 +343,17 @@ struct DeviceCard: View {
             if let driver = device.driver {
                 DetailRow(label: "Driver", value: driver)
             }
+            if !device.facts.isEmpty {
+                Text("More device info")
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.top, 4)
+                // The two full registry paths are very long. Keep them in
+                // Copy Report and --json, not in the card. The USB node name
+                // already ends with the unique USB location.
+                ForEach(device.facts.filter { !$0.label.hasSuffix("registry path") }, id: \.self) { fact in
+                    DetailRow(label: fact.label, value: fact.value)
+                }
+            }
             if !device.notes.isEmpty {
                 Text("Firmware tips")
                     .font(.system(size: 11, weight: .semibold))

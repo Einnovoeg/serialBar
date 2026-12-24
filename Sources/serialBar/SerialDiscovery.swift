@@ -81,11 +81,33 @@ enum SerialDiscovery {
 
         var usb: USBInfoSnapshot?
         var driver: String?
+        var driverBundle: String?
         var firstParentClass: String?
         var isBluetooth = false
         var isOnboard = false
         var bluetoothName: String?
         var classNames: [String] = []
+
+        // Extra facts for the expanded card. All are optional.
+        let serialType = string(service, "IOSerialBSDClientType")
+        let servicePath = registryPath(service)
+        var usbNodeName: String?
+        var usbDevicePath: String?
+        var usbAddress: Int?
+        var usbVersion: Int?
+        var usbPowerDraw: Int?
+        var usbConfiguration: Int?
+        var usbConfigurationCount: Int?
+        var usbMaxPacketSize0: Int?
+        var deviceClassCode: Int?
+        var deviceSubClass: Int?
+        var deviceProtocol: Int?
+        var interfaceNumber: Int?
+        var interfaceClass: Int?
+        var interfaceSubClass: Int?
+        var interfaceProtocol: Int?
+        var interfaceEndpoints: Int?
+        var interfaceCaptured = false
 
         var current = service
         var owned = false
@@ -129,7 +151,29 @@ enum SerialDiscovery {
                         bcdDevice: number(current, "bcdDevice"),
                         locationID: number(current, "locationID")
                     )
+                    usbNodeName = entryName(current)
+                    usbDevicePath = registryPath(current)
+                    usbAddress = number(current, "USB Address")
+                    usbVersion = number(current, "bcdUSB")
+                    usbPowerDraw = number(current, "UsbPowerSinkAllocation")
+                    usbConfiguration = number(current, "kUSBCurrentConfiguration")
+                    usbConfigurationCount = number(current, "bNumConfigurations")
+                    usbMaxPacketSize0 = number(current, "bMaxPacketSize0")
+                    deviceClassCode = number(current, "bDeviceClass")
+                    deviceSubClass = number(current, "bDeviceSubClass")
+                    deviceProtocol = number(current, "bDeviceProtocol")
                 }
+            }
+
+            // The USB interface that the serial driver uses (the first one on
+            // the way up from the port node).
+            if !interfaceCaptured && (className == "IOUSBHostInterface" || className == "IOUSBInterface") {
+                interfaceCaptured = true
+                interfaceNumber = number(current, "bInterfaceNumber")
+                interfaceClass = number(current, "bInterfaceClass")
+                interfaceSubClass = number(current, "bInterfaceSubClass")
+                interfaceProtocol = number(current, "bInterfaceProtocol")
+                interfaceEndpoints = number(current, "bNumEndpoints")
             }
 
             // Candidate driver: the first class that looks like a serial driver.
@@ -140,6 +184,7 @@ enum SerialDiscovery {
                 let looksLikeDriver = driverHints.contains { lower.contains($0) }
                 if looksLikeDriver && !isFamilyBundle {
                     driver = className
+                    driverBundle = bundle
                 }
             }
 
@@ -177,6 +222,48 @@ enum SerialDiscovery {
         // Bluetooth and not a built-in system port. It is hidden by default.
         let isVirtual = usb == nil && !isBluetooth && !isSystem
 
+        // Extra facts, in a fixed order. Empty values are skipped.
+        var facts: [DeviceFact] = []
+        if let usbNodeName { facts.append(DeviceFact(label: "USB node", value: usbNodeName)) }
+        if let usbAddress { facts.append(DeviceFact(label: "USB address", value: "\(usbAddress)")) }
+        if let usbVersion {
+            facts.append(DeviceFact(label: "USB version", value: bcdText(usbVersion)))
+        }
+        if let deviceClassCode, let deviceSubClass, let deviceProtocol {
+            facts.append(DeviceFact(
+                label: "Device class",
+                value: usbClassText(classCode: deviceClassCode, subclass: deviceSubClass, protocolCode: deviceProtocol)
+            ))
+        }
+        if let usbMaxPacketSize0 {
+            facts.append(DeviceFact(label: "Max packet size", value: "\(usbMaxPacketSize0) bytes (endpoint 0)"))
+        }
+        if let usbPowerDraw, usbPowerDraw > 0 {
+            facts.append(DeviceFact(label: "Power draw", value: "\(usbPowerDraw) mA (requested)"))
+        }
+        if let usbConfiguration {
+            let total = usbConfigurationCount.map { " of \($0)" } ?? ""
+            facts.append(DeviceFact(label: "Configuration", value: "\(usbConfiguration)\(total)"))
+        }
+        if let interfaceNumber {
+            facts.append(DeviceFact(label: "USB interface", value: "#\(interfaceNumber)"))
+        }
+        if let interfaceClass {
+            let sub = interfaceSubClass ?? 0
+            let proto = interfaceProtocol ?? 0
+            facts.append(DeviceFact(
+                label: "Interface class",
+                value: usbClassText(classCode: interfaceClass, subclass: sub, protocolCode: proto)
+            ))
+        }
+        if let interfaceEndpoints {
+            facts.append(DeviceFact(label: "Interface endpoints", value: "\(interfaceEndpoints)"))
+        }
+        if let serialType { facts.append(DeviceFact(label: "Serial type", value: serialType)) }
+        if let driverBundle { facts.append(DeviceFact(label: "Driver bundle", value: driverBundle)) }
+        if let usbDevicePath { facts.append(DeviceFact(label: "USB registry path", value: usbDevicePath)) }
+        if let servicePath { facts.append(DeviceFact(label: "Port registry path", value: servicePath)) }
+
         return SerialDevice(
             path: path,
             ttyPath: ttyPath,
@@ -196,7 +283,8 @@ enum SerialDiscovery {
             isBluetooth: isBluetooth,
             isSystem: isSystem,
             isVirtual: isVirtual,
-            notes: identity.notes
+            notes: identity.notes,
+            facts: facts
         )
     }
 
@@ -223,5 +311,46 @@ enum SerialDiscovery {
     /// Read an integer property.
     private static func number(_ entry: io_registry_entry_t, _ key: String) -> Int? {
         property(entry, key) as? Int
+    }
+
+    /// Full path of a node in the IOService plane.
+    private static func registryPath(_ entry: io_registry_entry_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 1024)
+        guard IORegistryEntryGetPath(entry, kIOServicePlane, &buffer) == KERN_SUCCESS else { return nil }
+        let value = String(cString: buffer)
+        return value.isEmpty ? nil : value
+    }
+
+    /// Node name in the registry, for example `USB JTAG/serial debug unit@02123400`.
+    private static func entryName(_ entry: io_registry_entry_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 256)
+        guard IORegistryEntryGetName(entry, &buffer) == KERN_SUCCESS else { return nil }
+        let value = String(cString: buffer)
+        return value.isEmpty ? nil : value
+    }
+
+    /// Readable USB class name plus the raw class:subclass:protocol bytes.
+    private static func usbClassText(classCode: Int, subclass: Int, protocolCode: Int) -> String {
+        let names: [Int: String] = [
+            0x00: "Defined by interface",
+            0x01: "Audio",
+            0x02: "CDC Communications",
+            0x03: "HID",
+            0x07: "Printer",
+            0x08: "Mass Storage",
+            0x09: "Hub",
+            0x0A: "CDC Data",
+            0x0E: "Video",
+            0xE0: "Wireless controller",
+            0xEF: "Miscellaneous / composite",
+            0xFF: "Vendor specific"
+        ]
+        let name = names[classCode] ?? String(format: "Class 0x%02X", classCode)
+        return String(format: "%@ (0x%02X:0x%02X:0x%02X)", name, classCode, subclass, protocolCode)
+    }
+
+    /// BCD version such as 0x0200 shown as `2.00`.
+    private static func bcdText(_ value: Int) -> String {
+        String(format: "%X.%02X", (value >> 8) & 0xFF, value & 0xFF)
     }
 }
