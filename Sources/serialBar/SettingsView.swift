@@ -36,6 +36,17 @@ struct SettingsView: View {
                 Toggle("Notify when a new serial device connects", isOn: $model.notifyOnNewDevice)
                     .help("Show a system notification and a toast when a new serial port appears. macOS asks for notification permission the first time.")
 
+                Picker("Reset sequence", selection: $model.resetSequence) {
+                    ForEach(ResetSequence.allCases) { sequence in
+                        Text(sequence.title).tag(sequence)
+                    }
+                }
+                .help("Line sequence used by the Reset button in the popover and the Monitor. Pick the one that matches how your board wires DTR and RTS.")
+                Text(model.resetSequence.summary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 if let error = model.launchAtLoginError {
                     Text(error)
                         .font(.system(size: 11))
@@ -75,7 +86,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 440)
+        .frame(width: 440, height: 500)
     }
 }
 

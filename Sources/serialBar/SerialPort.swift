@@ -5,7 +5,7 @@
 // text in `output`, and sends bytes back to the device.
 //
 // Two small helpers live here too:
-//   - SerialControl.pulseRTS: toggles RTS for a reset pulse.
+//   - ResetSequence / SerialControl.performReset: reset pulses on DTR and RTS.
 //   - TerminalLauncher: opens Terminal with `screen <port> <baud>`.
 
 import Foundation
@@ -145,18 +145,15 @@ final class SerialPort: ObservableObject {
         }
     }
 
-    /// Pulse the RTS line on the open port: low for 120 ms, then high again.
-    /// DTR is asserted first so ESP32 boards boot their firmware, not their
-    /// download mode. Returns nil on success or an error message on failure.
-    func pulseRTS() -> String? {
+    /// Run a reset sequence on the open port. Returns nil on success or an
+    /// error message on failure. The DTR and RTS switches follow the final
+    /// line states of the sequence.
+    func applyReset(_ sequence: ResetSequence) -> String? {
         guard fd >= 0 else { return "The port is not open." }
-        setLine(TIOCM_DTR, on: true)
-        if !dtr { dtr = true }
-        setLine(TIOCM_RTS, on: false)
-        usleep(120_000)
-        setLine(TIOCM_RTS, on: true)
-        // Keep the RTS switch in the window in sync with the line state.
-        if !rts { rts = true }
+        sequence.apply(to: fd)
+        let final = sequence.finalLines
+        if dtr != final.dtr { dtr = final.dtr }
+        if rts != final.rts { rts = final.rts }
         return nil
     }
 
@@ -302,16 +299,98 @@ enum SerialPortError {
     }
 }
 
+/// Reset sequences for boards that wire DTR and RTS in different ways.
+/// The timings follow the common ESP32 tooling (for example esptool).
+enum ResetSequence: String, CaseIterable, Identifiable, Codable {
+    case rtsPulse
+    case dtrPulse
+    case dtrRtsReset
+    case dtrRtsDownload
+
+    var id: String { rawValue }
+
+    /// Short name shown in the Settings picker and tooltips.
+    var title: String {
+        switch self {
+        case .rtsPulse:       return "RTS pulse"
+        case .dtrPulse:       return "DTR pulse"
+        case .dtrRtsReset:    return "DTR + RTS reset"
+        case .dtrRtsDownload: return "DTR + RTS download mode"
+        }
+    }
+
+    /// One line that explains what the sequence does and when to use it.
+    var summary: String {
+        switch self {
+        case .rtsPulse:
+            return "Sets DTR high, then pulses RTS low for 120 ms. Resets ESP32-S3 and similar chips with built-in USB Serial/JTAG into firmware."
+        case .dtrPulse:
+            return "Sets RTS high, then pulses DTR low for 120 ms. Use it when your board wires DTR to the reset (EN) pin."
+        case .dtrRtsReset:
+            return "Sets DTR low, pulses RTS low for 120 ms, then sets both low. Resets classic ESP32 boards with a USB-UART bridge into firmware."
+        case .dtrRtsDownload:
+            return "Same timing as esptool: holds reset with DTR low and RTS high, sets DTR high (GPIO0 low), then releases reset. Puts classic ESP32 boards into download mode for flashing."
+        }
+    }
+
+    /// Final DTR and RTS line states after the sequence runs.
+    var finalLines: (dtr: Bool, rts: Bool) {
+        switch self {
+        case .rtsPulse, .dtrPulse: return (true, true)
+        case .dtrRtsReset, .dtrRtsDownload: return (false, false)
+        }
+    }
+
+    /// Drive one modem control line on an open descriptor.
+    private func setLine(_ fd: Int32, _ bit: Int32, on: Bool) {
+        var value = bit
+        _ = ioctl(fd, on ? UInt(TIOCMBIS) : UInt(TIOCMBIC), &value)
+    }
+
+    /// Run the sequence on an open serial descriptor.
+    func apply(to fd: Int32) {
+        switch self {
+        case .rtsPulse:
+            // DTR high selects normal boot on USB-Serial/JTAG; RTS pulses reset.
+            setLine(fd, TIOCM_DTR, on: true)
+            setLine(fd, TIOCM_RTS, on: false)
+            usleep(120_000)
+            setLine(fd, TIOCM_RTS, on: true)
+
+        case .dtrPulse:
+            setLine(fd, TIOCM_RTS, on: true)
+            setLine(fd, TIOCM_DTR, on: false)
+            usleep(120_000)
+            setLine(fd, TIOCM_DTR, on: true)
+
+        case .dtrRtsReset:
+            setLine(fd, TIOCM_DTR, on: false)
+            setLine(fd, TIOCM_RTS, on: true)
+            usleep(120_000)
+            setLine(fd, TIOCM_RTS, on: false)
+            usleep(50_000)
+
+        case .dtrRtsDownload:
+            setLine(fd, TIOCM_DTR, on: false)
+            setLine(fd, TIOCM_RTS, on: true)
+            usleep(100_000)
+            setLine(fd, TIOCM_DTR, on: true)
+            setLine(fd, TIOCM_RTS, on: false)
+            usleep(50_000)
+            setLine(fd, TIOCM_DTR, on: false)
+        }
+    }
+}
+
 /// Small hardware control helpers that do not need an open SerialPort.
 enum SerialControl {
 
-    /// Pulse the RTS line: low for 120 ms, then high again. On most ESP32 and
-    /// similar boards RTS is wired to EN, so this resets the chip.
-    /// Uses an open Serial Monitor port when one exists for this path.
+    /// Run a reset sequence on a port. Uses an open Serial Monitor port when
+    /// one exists for this path, so it does not fail with "Resource busy".
     /// Returns nil on success or an error message on failure.
-    static func pulseRTS(path: String) -> String? {
+    static func performReset(path: String, sequence: ResetSequence) -> String? {
         if let openPort = SerialPort.active[path] {
-            return openPort.pulseRTS()
+            return openPort.applyReset(sequence)
         }
         let descriptor = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
         if descriptor < 0 {
@@ -319,17 +398,7 @@ enum SerialControl {
             return "Cannot open \((path as NSString).lastPathComponent): \(String(cString: strerror(code)))."
         }
         defer { Darwin.close(descriptor) }
-
-        // Assert DTR first: on ESP32 USB-Serial/JTAG this selects normal boot
-        // mode, so the following RTS pulse resets into firmware, not download.
-        var dtrBit = Int32(TIOCM_DTR)
-        _ = ioctl(descriptor, UInt(TIOCMBIS), &dtrBit)
-
-        var low = Int32(TIOCM_RTS)
-        _ = ioctl(descriptor, UInt(TIOCMBIC), &low)
-        usleep(120_000)
-        var high = Int32(TIOCM_RTS)
-        _ = ioctl(descriptor, UInt(TIOCMBIS), &high)
+        sequence.apply(to: descriptor)
         return nil
     }
 }

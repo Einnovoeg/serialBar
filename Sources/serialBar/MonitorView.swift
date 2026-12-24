@@ -116,11 +116,11 @@ struct MonitorWindowView: View {
             ActionButton(title: "Close", systemImage: "xmark.circle", help: "Close the port and stop reading data") {
                 port.close()
             }
-            ActionButton(title: "Pulse RTS", systemImage: "arrow.counterclockwise", help: "Pulse the RTS line to reset most development boards") {
-                if let error = SerialControl.pulseRTS(path: path) {
+            ActionButton(title: "Reset", systemImage: "arrow.counterclockwise", help: "Run the reset sequence chosen in Settings: \(model.resetSequence.title)") {
+                if let error = SerialControl.performReset(path: path, sequence: model.resetSequence) {
                     port.lastError = error
                 } else {
-                    model.showToast("RTS reset pulse sent")
+                    model.showToast("Reset sent: \(model.resetSequence.title)")
                 }
             }
         }

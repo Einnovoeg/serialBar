@@ -33,8 +33,9 @@ cannot be read from USB.
   No Automation permission prompt. The script asks Terminal to close its
   window when screen exits; this closes the window on macOS but was only
   partly checked (an old window from a test stayed open).
-- **Reset**: pulses the RTS line to reset most ESP32 and similar boards.
-  DTR/RTS can also be toggled by hand in the monitor.
+- **Reset**: runs a reset sequence on the DTR and RTS lines. Choose the
+  sequence in Settings: RTS pulse, DTR pulse, DTR + RTS reset, or DTR + RTS
+  download mode. DTR/RTS can also be toggled by hand in the monitor.
 - **Firmware tips**: each device family lists short tips, such as how to
   enter download mode or which tool flashes the board.
 - **Menu bar count**: the menu bar item is a DB9 serial port icon and shows
@@ -50,6 +51,35 @@ cannot be read from USB.
   login.
 
 Every control has a tooltip on hover.
+
+## Reset sequences
+
+The Reset button in a device card and in the Serial Monitor sends a short
+pulse on the DTR and RTS modem control lines. Boards wire these lines in
+different ways, so pick the sequence that matches your board in
+**Settings > General > Reset sequence**. The choice is saved and applies to
+both Reset buttons.
+
+| Sequence | What it does | Use it for |
+| --- | --- | --- |
+| **RTS pulse** (default) | Sets DTR high, then pulses RTS low for 120 ms and back high. | ESP32-S3 and other chips with a built-in USB Serial/JTAG port. Boards that use RTS as reset. |
+| **DTR pulse** | Sets RTS high, then pulses DTR low for 120 ms and back high. | Boards that wire DTR to the reset (EN) pin. |
+| **DTR + RTS reset** | Sets DTR low, pulses RTS low for 120 ms, then leaves both lines low. | Classic ESP32 boards with a USB-UART bridge. Boots the firmware. |
+| **DTR + RTS download mode** | esptool timing: DTR low and RTS high for 100 ms, then DTR high and RTS low for 50 ms, then DTR low. | Puts classic ESP32 boards with a USB-UART bridge into download mode for flashing. |
+
+Notes:
+
+- When the Serial Monitor is open, Reset uses the open port. It does not open
+a second handle, so it does not fail with "Resource busy".
+- The DTR and RTS switches in the Monitor show the line states after the
+  sequence.
+- **DTR + RTS download mode** leaves the chip in its bootloader, waiting for a
+  flash tool. Run **RTS pulse** or **DTR + RTS reset**, or press the board's
+  reset button, to return to firmware. On ESP32-S3 USB Serial/JTAG, **RTS
+  pulse** sets DTR high first for the same reason.
+- Only **RTS pulse** was checked on real hardware here (ESP32-S3). The other
+  sequences use the same timings as common ESP32 tools but still need a test
+  on real boards.
 
 ## Install
 
@@ -121,14 +151,14 @@ fix them is welcome: open an issue or a pull request on
 - **Release and production signing.** The app is signed ad-hoc, not
   notarized. Every user must allow it on first launch. A Developer ID build
   and notarization are still needed.
-- **Reset pulse is a guess for some boards.** The Reset button pulses RTS.
-  Boards that wire DTR to reset need the DTR switch in the monitor instead.
-  A configurable reset sequence (for example "DTR low, RTS low, release")
-  is not built yet.
+- **Reset sequences need more hardware tests.** Four sequences can be chosen
+  in Settings. Only "RTS pulse" was checked on an ESP32-S3; "DTR pulse",
+  "DTR + RTS reset" and "DTR + RTS download mode" were not yet tested on real
+  boards. Reports for specific boards are welcome.
 - **No data plotter or protocol decoders.** The monitor shows text only.
   There is no graph view, no hex view and no decoder.
-- **No 1200-baud touch or bootloader helpers.** The monitor does not offer
-  an automatic "restart into bootloader" action.
+- **No 1200-baud touch.** The monitor does not offer the 1200-baud touch
+  some boards use to enter their bootloader.
 - **Hot-plug detection uses a 2-second poll.** The list can take up to two
   seconds to update. USB notifications may be faster on some Macs.
 - **The list opens on the device cards.** The popover and the Settings window

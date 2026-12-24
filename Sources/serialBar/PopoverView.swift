@@ -288,7 +288,7 @@ struct DeviceCard: View {
             ActionButton(title: "Copy Port", systemImage: "doc.on.doc", help: "Copy the port path, for example for a flashing tool", prominent: true, action: onCopy)
             ActionButton(title: "Monitor", systemImage: "waveform.path", help: "Open the built-in Serial Monitor for this port", action: onMonitor)
             ActionButton(title: "Terminal", systemImage: "terminal", help: "Open Terminal with screen on this port", action: openTerminal)
-            ActionButton(title: "Reset", systemImage: "arrow.counterclockwise", help: "Pulse the RTS line to reset most development boards", action: pulseReset)
+            ActionButton(title: "Reset", systemImage: "arrow.counterclockwise", help: "Run the reset sequence chosen in Settings: \(model.resetSequence.title)", action: resetBoard)
             Spacer(minLength: 0)
             IconButton(systemName: expanded ? "chevron.up" : "chevron.down", help: expanded ? "Hide details and tips" : "Show details, USB facts and tips") {
                 expandedPath = expanded ? nil : device.path
@@ -303,12 +303,12 @@ struct DeviceCard: View {
         }
     }
 
-    private func pulseReset() {
+    private func resetBoard() {
         actionError = nil
-        if let error = SerialControl.pulseRTS(path: device.path) {
+        if let error = SerialControl.performReset(path: device.path, sequence: model.resetSequence) {
             actionError = error
         } else {
-            model.showToast("RTS reset pulse sent")
+            model.showToast("Reset sent: \(model.resetSequence.title)")
         }
     }
 

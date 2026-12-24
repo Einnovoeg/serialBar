@@ -47,6 +47,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Sequence used by the Reset action in the popover and the Monitor.
+    @Published var resetSequence: ResetSequence {
+        didSet {
+            guard oldValue != resetSequence else { return }
+            UserDefaults.standard.set(resetSequence.rawValue, forKey: Keys.resetSequence)
+        }
+    }
+
     /// Baud rate the Serial Monitor uses when it opens a port.
     @Published var defaultBaud: Int {
         didSet {
@@ -79,6 +87,7 @@ final class AppModel: ObservableObject {
         static let showBluetoothPorts = "showBluetoothPorts"
         static let defaultBaud = "defaultBaud"
         static let notifyOnNewDevice = "notifyOnNewDevice"
+        static let resetSequence = "resetSequence"
     }
 
     private var timer: Timer?
@@ -95,6 +104,8 @@ final class AppModel: ObservableObject {
         showBluetoothPorts = defaults.bool(forKey: Keys.showBluetoothPorts)
         let savedBaud = defaults.integer(forKey: Keys.defaultBaud)
         defaultBaud = savedBaud > 0 ? savedBaud : 115200
+        let savedSequence = defaults.string(forKey: Keys.resetSequence) ?? ""
+        resetSequence = ResetSequence(rawValue: savedSequence) ?? .rtsPulse
         // Notifications are on by default; respect an explicit "off".
         if let savedNotify = defaults.object(forKey: Keys.notifyOnNewDevice) as? Bool {
             notifyOnNewDevice = savedNotify
