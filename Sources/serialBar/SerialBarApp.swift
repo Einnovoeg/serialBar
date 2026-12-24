@@ -19,15 +19,17 @@ struct SerialBarApp: App {
     }
 
     var body: some Scene {
-        // Menu bar item with a custom label: connector icon and device count.
+        // Menu bar item with a custom label: a DB9 serial port icon drawn by
+        // StatusIcon, plus the number of connected serial devices.
         MenuBarExtra {
             PopoverView()
                 .environmentObject(model)
         } label: {
-            if model.badgeCount > 0 {
-                Label("\(model.badgeCount)", systemImage: "cable.connector")
-            } else {
-                Image(systemName: "cable.connector")
+            HStack(spacing: 2) {
+                Image(nsImage: StatusIcon.template)
+                if model.badgeCount > 0 {
+                    Text("\(model.badgeCount)")
+                }
             }
         }
         .menuBarExtraStyle(.window)
@@ -58,6 +60,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    // Do not restore the Settings or Monitor window on the next launch. A menu
+    // bar utility should start with only its menu bar item.
+    func applicationShouldSaveSecureApplicationState(_ app: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationShouldRestoreSecureApplicationState(_ app: NSApplication) -> Bool {
         false
     }
 }

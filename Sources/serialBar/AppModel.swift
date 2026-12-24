@@ -23,6 +23,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Show virtual (software pseudo) serial ports in the list. Off by default.
+    @Published var showVirtualPorts: Bool {
+        didSet {
+            guard oldValue != showVirtualPorts else { return }
+            UserDefaults.standard.set(showVirtualPorts, forKey: Keys.showVirtualPorts)
+        }
+    }
+
+    /// Show Bluetooth serial ports in the list. Off by default.
+    @Published var showBluetoothPorts: Bool {
+        didSet {
+            guard oldValue != showBluetoothPorts else { return }
+            UserDefaults.standard.set(showBluetoothPorts, forKey: Keys.showBluetoothPorts)
+        }
+    }
+
     /// Baud rate the Serial Monitor uses when it opens a port.
     @Published var defaultBaud: Int {
         didSet {
@@ -48,6 +64,8 @@ final class AppModel: ObservableObject {
 
     private enum Keys {
         static let showSystemPorts = "showSystemPorts"
+        static let showVirtualPorts = "showVirtualPorts"
+        static let showBluetoothPorts = "showBluetoothPorts"
         static let defaultBaud = "defaultBaud"
     }
 
@@ -58,6 +76,8 @@ final class AppModel: ObservableObject {
     init() {
         let defaults = UserDefaults.standard
         showSystemPorts = defaults.bool(forKey: Keys.showSystemPorts)
+        showVirtualPorts = defaults.bool(forKey: Keys.showVirtualPorts)
+        showBluetoothPorts = defaults.bool(forKey: Keys.showBluetoothPorts)
         let savedBaud = defaults.integer(forKey: Keys.defaultBaud)
         defaultBaud = savedBaud > 0 ? savedBaud : 115200
 
@@ -78,19 +98,27 @@ final class AppModel: ObservableObject {
 
     // MARK: - Derived device lists
 
+    /// True when the device passes the user's filters.
+    private func passesFilters(_ device: SerialDevice) -> Bool {
+        if device.isSystem && !showSystemPorts { return false }
+        if device.isVirtual && !showVirtualPorts { return false }
+        if device.isBluetooth && !showBluetoothPorts { return false }
+        return true
+    }
+
     /// Devices shown in the popover.
     var visibleDevices: [SerialDevice] {
-        showSystemPorts ? devices : devices.filter { !$0.isSystem }
+        devices.filter(passesFilters)
     }
 
-    /// Number shown in the menu bar: real (non-system) ports only.
+    /// Number shown in the menu bar: visible non-system ports only.
     var badgeCount: Int {
-        devices.filter { !$0.isSystem }.count
+        devices.filter { passesFilters($0) && !$0.isSystem }.count
     }
 
-    /// Number of system ports hidden by the current filter.
+    /// Number of hidden ports that are system, virtual or Bluetooth.
     var hiddenSystemCount: Int {
-        devices.filter { $0.isSystem }.count
+        devices.filter { $0.isSystem && !$0.isBluetooth }.count
     }
 
     // MARK: - Refresh

@@ -1,7 +1,10 @@
 import AppKit
 
-// Draws serialBar's app icon: a dark rounded plate, a teal signal waveform and
-// a DB9-style serial connector with nine gold pins.
+// Draws serialBar's app icon: a DB9 serial port connector. The shape is a
+// D-sub trapezoid metal shell with nine gold pins (5 on top, 4 below) and two
+// screw standoffs, on a dark rounded plate with a teal edge light.
+//
+// A serial port is the clearest symbol for this app. It is not a cable.
 //
 // Usage: swift make-icon.swift <output.png> [size]
 
@@ -29,75 +32,92 @@ let plateTop = NSColor(calibratedRed: 0.090, green: 0.130, blue: 0.150, alpha: 1
 NSGradient(starting: plateBottom, ending: plateTop)?.draw(in: platePath, angle: 90)
 
 let teal = NSColor(calibratedRed: 0.100, green: 0.780, blue: 0.710, alpha: 1)
-let tealDim = NSColor(calibratedRed: 0.060, green: 0.520, blue: 0.480, alpha: 1)
+let gold = NSColor(calibratedRed: 0.96, green: 0.78, blue: 0.30, alpha: 1)
+let goldEdge = NSColor(calibratedRed: 0.62, green: 0.44, blue: 0.10, alpha: 1)
 
-// MARK: - Signal waveform under the connector
+// MARK: - D-sub shell (trapezoid, wider at the top)
 
-// A simple pulse train that reads as serial data on a scope.
-let wave = NSBezierPath()
-let wavePoints: [(CGFloat, CGFloat)] = [
-    (150, 238), (330, 238), (356, 238), (378, 360), (404, 128),
-    (430, 238), (470, 238), (492, 238), (514, 330), (540, 160),
-    (566, 238), (606, 238), (650, 238), (672, 300), (698, 190),
-    (724, 238), (874, 238)
-]
-wave.move(to: CGPoint(x: wavePoints[0].0, y: wavePoints[0].1))
-for point in wavePoints.dropFirst() {
-    wave.line(to: CGPoint(x: point.0, y: point.1))
-}
-wave.lineWidth = 26
-wave.lineCapStyle = .round
-wave.lineJoinStyle = .round
+let shell = NSBezierPath()
+let topY: CGFloat = 742, bottomY: CGFloat = 372
+let topLeft: CGFloat = 190, topRight: CGFloat = 834
+let bottomLeft: CGFloat = 286, bottomRight: CGFloat = 738
+let corner: CGFloat = 54
 
-// Soft glow first, then the crisp line.
+// Rounded trapezoid with quadratic corners.
+shell.move(to: CGPoint(x: (topLeft + topRight) / 2, y: topY))
+shell.line(to: CGPoint(x: topRight - corner, y: topY))
+shell.curve(to: CGPoint(x: topRight, y: topY - corner), controlPoint1: CGPoint(x: topRight - corner * 0.45, y: topY), controlPoint2: CGPoint(x: topRight, y: topY - corner * 0.45))
+shell.line(to: CGPoint(x: bottomRight, y: bottomY + corner))
+shell.curve(to: CGPoint(x: bottomRight - corner, y: bottomY), controlPoint1: CGPoint(x: bottomRight, y: bottomY + corner * 0.45), controlPoint2: CGPoint(x: bottomRight - corner * 0.45, y: bottomY))
+shell.line(to: CGPoint(x: bottomLeft + corner, y: bottomY))
+shell.curve(to: CGPoint(x: bottomLeft, y: bottomY + corner), controlPoint1: CGPoint(x: bottomLeft + corner * 0.45, y: bottomY), controlPoint2: CGPoint(x: bottomLeft, y: bottomY + corner * 0.45))
+shell.line(to: CGPoint(x: topLeft, y: topY - corner))
+shell.curve(to: CGPoint(x: topLeft + corner, y: topY), controlPoint1: CGPoint(x: topLeft, y: topY - corner * 0.45), controlPoint2: CGPoint(x: topLeft + corner * 0.45, y: topY))
+shell.close()
+
+// Brushed metal shell with a soft shadow.
 context.saveGState()
-context.setShadow(offset: .zero, blur: 34, color: teal.withAlphaComponent(0.55).cgColor)
-tealDim.setStroke()
-wave.stroke()
+context.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.45).cgColor)
+let metalDark = NSColor(calibratedRed: 0.40, green: 0.45, blue: 0.49, alpha: 1)
+let metalLight = NSColor(calibratedRed: 0.82, green: 0.86, blue: 0.89, alpha: 1)
+NSGradient(starting: metalDark, ending: metalLight)?.draw(in: shell, angle: 70)
 context.restoreGState()
-teal.setStroke()
-wave.stroke()
+NSColor(calibratedRed: 0.16, green: 0.20, blue: 0.23, alpha: 1).setStroke()
+shell.lineWidth = 10
+shell.stroke()
 
-// MARK: - Connector body
+// Teal edge light just inside the shell.
+let rim = shell.copy() as! NSBezierPath
+rim.lineWidth = 5
+teal.withAlphaComponent(0.55).setStroke()
+rim.stroke()
 
-// A DB9 shell: slightly wider at the top, with rounded corners.
-let body = NSBezierPath()
-let bx0: CGFloat = 274, bx1: CGFloat = 750
-let by0: CGFloat = 440, by1: CGFloat = 720
-let topInset: CGFloat = 36
-body.move(to: CGPoint(x: bx0 + topInset, y: by1))
-body.line(to: CGPoint(x: bx1 - topInset, y: by1))
-body.curve(to: CGPoint(x: bx1, y: by1 - 34), controlPoint1: CGPoint(x: bx1 - 10, y: by1), controlPoint2: CGPoint(x: bx1, y: by1 - 14))
-body.line(to: CGPoint(x: bx1, y: by0 + 34))
-body.curve(to: CGPoint(x: bx1 - 34, y: by0), controlPoint1: CGPoint(x: bx1, y: by0 + 14), controlPoint2: CGPoint(x: bx1 - 12, y: by0))
-body.line(to: CGPoint(x: bx0 + 34, y: by0))
-body.curve(to: CGPoint(x: bx0, y: by0 + 34), controlPoint1: CGPoint(x: bx0 + 12, y: by0), controlPoint2: CGPoint(x: bx0, y: by0 + 14))
-body.line(to: CGPoint(x: bx0, y: by1 - 34))
-body.curve(to: CGPoint(x: bx0 + topInset, y: by1), controlPoint1: CGPoint(x: bx0, y: by1 - 14), controlPoint2: CGPoint(x: bx0 + 10, y: by1))
-body.close()
+// MARK: - Screw standoffs on the left and right
 
-// Brushed metal shell.
-let metalDark = NSColor(calibratedRed: 0.36, green: 0.40, blue: 0.43, alpha: 1)
-let metalLight = NSColor(calibratedRed: 0.76, green: 0.80, blue: 0.83, alpha: 1)
-NSGradient(starting: metalDark, ending: metalLight)?.draw(in: body, angle: 72)
-NSColor(calibratedRed: 0.18, green: 0.21, blue: 0.23, alpha: 1).setStroke()
-body.lineWidth = 6
-body.stroke()
+func drawScrew(x: CGFloat, y: CGFloat) {
+    let outer = NSBezierPath(ovalIn: NSRect(x: x - 34, y: y - 34, width: 68, height: 68))
+    NSColor(calibratedRed: 0.30, green: 0.34, blue: 0.37, alpha: 1).setFill()
+    outer.fill()
+    NSColor(calibratedRed: 0.58, green: 0.62, blue: 0.66, alpha: 1).setStroke()
+    outer.lineWidth = 6
+    outer.stroke()
+    let slot = NSBezierPath()
+    slot.move(to: CGPoint(x: x - 18, y: y))
+    slot.line(to: CGPoint(x: x + 18, y: y))
+    NSColor(calibratedRed: 0.12, green: 0.15, blue: 0.17, alpha: 1).setStroke()
+    slot.lineWidth = 10
+    slot.lineCapStyle = .round
+    slot.stroke()
+}
+drawScrew(x: 222, y: 668)
+drawScrew(x: 802, y: 450)
 
-// Inner cavity.
-let cavityRect = NSRect(x: 322, y: 488, width: 380, height: 184)
-let cavity = NSBezierPath(roundedRect: cavityRect, xRadius: 52, yRadius: 52)
-NSColor(calibratedRed: 0.070, green: 0.090, blue: 0.100, alpha: 1).setFill()
+// MARK: - Inner cavity
+
+let cavity = NSBezierPath()
+let cTopY: CGFloat = 676, cBottomY: CGFloat = 438
+let cTopLeft: CGFloat = 268, cTopRight: CGFloat = 756
+let cBottomLeft: CGFloat = 336, cBottomRight: CGFloat = 688
+cavity.move(to: CGPoint(x: cTopLeft + 20, y: cTopY))
+cavity.line(to: CGPoint(x: cTopRight - 20, y: cTopY))
+cavity.curve(to: CGPoint(x: cTopRight, y: cTopY - 20), controlPoint1: CGPoint(x: cTopRight - 8, y: cTopY), controlPoint2: CGPoint(x: cTopRight, y: cTopY - 8))
+cavity.line(to: CGPoint(x: cBottomRight, y: cBottomY + 26))
+cavity.curve(to: CGPoint(x: cBottomRight - 26, y: cBottomY), controlPoint1: CGPoint(x: cBottomRight, y: cBottomY + 8), controlPoint2: CGPoint(x: cBottomRight - 8, y: cBottomY))
+cavity.line(to: CGPoint(x: cBottomLeft + 26, y: cBottomY))
+cavity.curve(to: CGPoint(x: cBottomLeft, y: cBottomY + 26), controlPoint1: CGPoint(x: cBottomLeft + 8, y: cBottomY), controlPoint2: CGPoint(x: cBottomLeft, y: cBottomY + 8))
+cavity.line(to: CGPoint(x: cTopLeft, y: cTopY - 20))
+cavity.curve(to: CGPoint(x: cTopLeft + 20, y: cTopY), controlPoint1: CGPoint(x: cTopLeft, y: cTopY - 8), controlPoint2: CGPoint(x: cTopLeft + 8, y: cTopY))
+cavity.close()
+
+NSColor(calibratedRed: 0.060, green: 0.080, blue: 0.092, alpha: 1).setFill()
 cavity.fill()
-NSColor(calibratedRed: 0.22, green: 0.26, blue: 0.28, alpha: 1).setStroke()
-cavity.lineWidth = 5
+NSColor(calibratedRed: 0.22, green: 0.26, blue: 0.29, alpha: 1).setStroke()
+cavity.lineWidth = 6
 cavity.stroke()
 
 // MARK: - Gold pins (DB9: 5 on top, 4 below)
 
-let gold = NSColor(calibratedRed: 0.96, green: 0.76, blue: 0.26, alpha: 1)
-let goldEdge = NSColor(calibratedRed: 0.66, green: 0.46, blue: 0.10, alpha: 1)
-let pinRadius: CGFloat = 20
+let pinRadius: CGFloat = 25
 
 func drawPin(at center: CGPoint) {
     let pin = NSBezierPath(ovalIn: NSRect(
@@ -109,28 +129,28 @@ func drawPin(at center: CGPoint) {
     gold.setFill()
     pin.fill()
     goldEdge.setStroke()
-    pin.lineWidth = 4
+    pin.lineWidth = 5
     pin.stroke()
     // Small highlight for a metal look.
     let shine = NSBezierPath(ovalIn: NSRect(
-        x: center.x - 9,
-        y: center.y + 2,
-        width: 9,
-        height: 9
+        x: center.x - 11,
+        y: center.y + 4,
+        width: 11,
+        height: 11
     ))
-    NSColor.white.withAlphaComponent(0.55).setFill()
+    NSColor.white.withAlphaComponent(0.6).setFill()
     shine.fill()
 }
 
 // Top row: 5 pins.
 for index in 0..<5 {
-    let x = 512 + CGFloat(index - 2) * 62
-    drawPin(at: CGPoint(x: x, y: 622))
+    let x = 512 + CGFloat(index - 2) * 74
+    drawPin(at: CGPoint(x: x, y: 594))
 }
 // Bottom row: 4 pins, between the top pins.
 for index in 0..<4 {
-    let x = 512 + (CGFloat(index) - 1.5) * 62
-    drawPin(at: CGPoint(x: x, y: 552))
+    let x = 512 + (CGFloat(index) - 1.5) * 74
+    drawPin(at: CGPoint(x: x, y: 496))
 }
 
 // MARK: - Rim

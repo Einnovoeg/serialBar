@@ -172,7 +172,10 @@ enum SerialDiscovery {
         let isSystem = isOnboard
             || node == "debug-console"
             || node == "Bluetooth-Incoming-Port"
-            || (isBluetooth && usb == nil && node == "Bluetooth-Incoming-Port")
+
+        // A virtual port is a software pseudo serial port: no USB parent, not
+        // Bluetooth and not a built-in system port. It is hidden by default.
+        let isVirtual = usb == nil && !isBluetooth && !isSystem
 
         return SerialDevice(
             path: path,
@@ -192,6 +195,7 @@ enum SerialDiscovery {
             driver: driver ?? firstParentClass,
             isBluetooth: isBluetooth,
             isSystem: isSystem,
+            isVirtual: isVirtual,
             notes: identity.notes
         )
     }

@@ -125,6 +125,9 @@ struct SerialDevice: Identifiable, Codable, Hashable {
     /// True for built-in ports the user normally does not want to see, such as
     /// `debug-console` and the Bluetooth incoming port.
     let isSystem: Bool
+    /// True for software-created pseudo serial ports (no USB device, no
+    /// Bluetooth link). They are hidden by default.
+    let isVirtual: Bool
     /// Short firmware development tips for this device family.
     let notes: [String]
 

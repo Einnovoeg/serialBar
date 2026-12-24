@@ -74,6 +74,7 @@ enum CLI {
     private static func describe(_ device: SerialDevice) -> String {
         var tags: [String] = []
         if device.isSystem { tags.append("system") }
+        if device.isVirtual { tags.append("virtual") }
         if device.isBluetooth { tags.append("bluetooth") }
         let tagText = tags.isEmpty ? "" : " [" + tags.joined(separator: ", ") + "]"
 

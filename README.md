@@ -15,7 +15,7 @@ When you plug in a board, serialBar shows:
 - USB link speed, so a bad cable or hub is easy to spot
 - The kernel driver that owns the port
 - The USB location ID
-- Bluetooth serial ports, marked as not USB
+- Bluetooth serial ports, marked as not USB. They are hidden by default.
 
 serialBar never invents a board name. A CH340 or CP2102 bridge can sit on
 many different boards, so the card names the bridge and says that the board
@@ -35,12 +35,13 @@ cannot be read from USB.
   DTR/RTS can also be toggled by hand in the monitor.
 - **Firmware tips**: each device family lists short tips, such as how to
   enter download mode or which tool flashes the board.
-- **Menu bar count**: the menu bar item shows how many real serial devices
-  are connected.
+- **Menu bar count**: the menu bar item is a DB9 serial port icon and shows
+  how many USB serial devices are connected.
 - **Command line**: `serialBar --list` and `serialBar --json` print the same
   facts for scripts and bug reports. Run `serialBar --help` for usage.
-- **Settings**: show or hide system ports, choose the default baud rate, and
-  start serialBar at login.
+- **Settings**: turn system ports, virtual ports and Bluetooth serial ports
+  on or off (all off by default to keep the list clean), choose the default
+  baud rate, and start serialBar at login.
 
 Every control has a tooltip on hover.
 
@@ -82,9 +83,10 @@ serialBar --version    # print the version
 serialBar --help       # print usage
 ```
 
-`--list` marks built-in and virtual ports with `[system]` and Bluetooth
-ports with `[bluetooth]`. The app hides system ports by default; the
-"Show system ports" switch in the popover footer shows them.
+`--list` marks built-in ports with `[system]`, software pseudo ports with
+`[virtual]` and Bluetooth ports with `[bluetooth]`. The app hides all three
+groups by default. Turn them on in Settings, or use the "Show system ports"
+switch in the popover footer.
 
 ## Privacy and security
 
@@ -123,11 +125,15 @@ fix them is welcome: open an issue or a pull request on
   an automatic "restart into bootloader" action.
 - **Hot-plug detection uses a 2-second poll.** The list can take up to two
   seconds to update. USB notifications may be faster on some Macs.
+- **The list opens on the device cards.** The popover and the Settings window
+  were checked on one Mac with an ESP32-S3 and Bluetooth ports. Other Macs
+  and other boards still need testing.
 - **Monitor text is not virtualized.** Very long logs are capped at about
   400,000 characters. Reading very high baud rates (over 1 Mbaud) without
   gaps is not verified.
-- **Bluetooth serial ports** are listed and can be opened, but were not
-  tested with a live Bluetooth serial session.
+- **Bluetooth serial ports and virtual ports** are listed only when you turn
+  them on in Settings. They were not tested with a live Bluetooth serial
+  session or with a live virtual port.
 - **The device catalog can be incomplete.** New USB IDs are added by hand.
   Copy the device report from the app and open an issue to add yours.
 - **Accessibility and localisation.** Labels are English only. Screen reader

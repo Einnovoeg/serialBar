@@ -14,6 +14,12 @@ struct SettingsView: View {
                 Toggle("Show system ports", isOn: $model.showSystemPorts)
                     .help("Show built-in and virtual ports such as the debug console and the Bluetooth incoming port")
 
+                Toggle("Show virtual ports", isOn: $model.showVirtualPorts)
+                    .help("Show software-created pseudo serial ports that have no USB or Bluetooth device. Off by default to keep the list clean.")
+
+                Toggle("Show Bluetooth serial ports", isOn: $model.showBluetoothPorts)
+                    .help("Show serial ports that come from Bluetooth devices. Off by default: USB serial devices are the main focus.")
+
                 Picker("Default baud rate", selection: $model.defaultBaud) {
                     ForEach(AppModel.baudRates, id: \.self) { rate in
                         Text(String(rate)).tag(rate)
@@ -66,7 +72,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 400)
+        .frame(width: 440, height: 440)
     }
 }
 

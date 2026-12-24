@@ -87,6 +87,8 @@ struct PopoverView: View {
                                 model.copy(device.path, confirmation: "Port path copied")
                             },
                             onMonitor: {
+                                // Bring serialBar forward so the new window is on top.
+                                NSApp.activate(ignoringOtherApps: true)
                                 openWindow(id: "monitor", value: device.path)
                             }
                         )
@@ -94,8 +96,17 @@ struct PopoverView: View {
                 }
                 .padding(12)
             }
-            .frame(maxHeight: 520)
+            // A ScrollView inside a MenuBarExtra window has no natural height
+            // and collapses to zero. Give it an explicit height that fits the
+            // visible cards, up to the scroll limit.
+            .frame(height: listHeight)
         }
+    }
+
+    /// Height of the device list area. Each card is about 160 points tall.
+    private var listHeight: CGFloat {
+        let rows = CGFloat(model.visibleDevices.count)
+        return min(520, max(160, rows * 164 + 24))
     }
 
     private var emptyState: some View {
@@ -126,7 +137,12 @@ struct PopoverView: View {
             .help("Show built-in and virtual ports, such as the debug console and the Bluetooth incoming port")
             Spacer()
             IconButton(systemName: "gearshape", help: "Open settings") {
-                openSettings()
+                // Activate the accessory app first, or the Settings window opens
+                // behind the frontmost app and looks like nothing happened.
+                NSApp.activate(ignoringOtherApps: true)
+                DispatchQueue.main.async {
+                    openSettings()
+                }
             }
             Link(destination: URL(string: "https://buymeacoffee.com/einnovoeg")!) {
                 Image(systemName: "cup.and.saucer")
@@ -380,7 +396,10 @@ struct ActionButton: View {
                     .font(.system(size: 10.5, weight: .semibold))
                 Text(title)
                     .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
             }
+            // Keep the label on one line so buttons never wrap ("Termin al").
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 7)
             .padding(.vertical, 5)
             .foregroundStyle(prominent ? Color.white : Color.primary)
