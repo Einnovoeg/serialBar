@@ -12,7 +12,7 @@ struct SettingsView: View {
         Form {
             Section("General") {
                 Toggle("Show system ports", isOn: $model.showSystemPorts)
-                    .help("Show built-in and virtual ports such as the debug console and the Bluetooth incoming port")
+                    .help("Show built-in ports such as the debug console and the Bluetooth incoming port")
 
                 Toggle("Show virtual ports", isOn: $model.showVirtualPorts)
                     .help("Show software-created pseudo serial ports that have no USB or Bluetooth device. Off by default to keep the list clean.")
@@ -86,7 +86,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 500)
+        // Tall enough to show every section without cutting off the About text.
+        .frame(width: 440, height: 680)
     }
 }
 
@@ -121,6 +122,7 @@ struct LinkRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .help(help)
     }
 }

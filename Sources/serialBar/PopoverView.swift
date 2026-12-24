@@ -16,6 +16,11 @@ struct PopoverView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
+    /// Measured height of the cards inside the scroll view. The popover uses
+    /// it to size itself exactly, so there is no empty gap and no card is cut
+    /// off.
+    @State private var listContentHeight: CGFloat = 0
+
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
@@ -65,18 +70,16 @@ struct PopoverView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            IconButton(systemName: "arrow.clockwise", help: "Check for serial devices now. The list also updates by itself when a device is plugged in.") {
-                model.refresh()
-                model.showToast("Device list refreshed")
-            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
 
     private var subtitle: String {
-        let count = model.badgeCount
-        if count == 0 { return "No serial devices" }
+        // Count the cards that are visible, not the menu bar badge, so the
+        // header always matches what the list shows.
+        let count = model.visibleDevices.count
+        if count == 0 { return model.devices.isEmpty ? "No serial devices" : "No serial devices shown" }
         return count == 1 ? "1 serial device" : "\(count) serial devices"
     }
 
@@ -87,29 +90,70 @@ struct PopoverView: View {
         if model.visibleDevices.isEmpty {
             emptyState
         } else {
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(model.visibleDevices) { device in
-                        DeviceCard(
-                            device: device,
-                            expandedPath: $model.expandedDevicePath,
-                            onCopy: {
-                                model.copy(device.path, confirmation: "Port path copied")
-                            },
-                            onMonitor: {
-                                // Bring serialBar forward so the new window is on top.
-                                NSApp.activate(ignoringOtherApps: true)
-                                openWindow(id: "monitor", value: device.path)
-                            }
-                        )
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(model.visibleDevices) { device in
+                            DeviceCard(
+                                device: device,
+                                expandedPath: $model.expandedDevicePath,
+                                onCopy: {
+                                    model.copy(device.path, confirmation: "Port path copied")
+                                },
+                                onMonitor: {
+                                    // Bring serialBar forward so the new window is on top.
+                                    NSApp.activate(ignoringOtherApps: true)
+                                    openWindow(id: "monitor", value: device.path)
+                                }
+                            )
+                            .id(device.path)
+                        }
+                    }
+                    .padding(12)
+                    // Report the real height of the cards to the popover.
+                    .background(
+                        GeometryReader { geometry in
+                            Color.clear.preference(key: DeviceListHeightKey.self, value: geometry.size.height)
+                        }
+                    )
+                }
+                // A ScrollView inside a MenuBarExtra window has no natural height
+                // and collapses to zero. Give it the measured card height, up to
+                // the scroll limit.
+                .frame(height: min(maxListHeight, max(120, listContentHeight)))
+                .onPreferenceChange(DeviceListHeightKey.self) { height in
+                    listContentHeight = height
+                }
+                // Bring a card that was just opened (or just plugged in) to the
+                // top of the list so its details or its full card are visible.
+                .onChange(of: model.expandedDevicePath) { _, path in
+                    guard let path else { return }
+                    scrollTo(path, with: proxy)
+                }
+                .onChange(of: model.focusDevicePath) { _, path in
+                    guard let path else { return }
+                    scrollTo(path, with: proxy)
+                    model.focusDevicePath = nil
+                }
+                // A device that arrived while the popover was closed has no
+                // change event on open, so scroll to it here.
+                .onAppear {
+                    if let path = model.focusDevicePath ?? model.expandedDevicePath {
+                        scrollTo(path, with: proxy)
+                        model.focusDevicePath = nil
                     }
                 }
-                .padding(12)
             }
-            // A ScrollView inside a MenuBarExtra window has no natural height
-            // and collapses to zero. Give it an explicit height that fits the
-            // visible cards, up to the scroll limit.
-            .frame(height: listHeight)
+        }
+    }
+
+    /// Scroll a card to the top of the list after a short layout delay, so
+    /// the new card height is already in place.
+    private func scrollTo(_ path: String, with proxy: ScrollViewProxy) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                proxy.scrollTo(path, anchor: .top)
+            }
         }
     }
 
@@ -122,18 +166,6 @@ struct PopoverView: View {
         return max(220, screenHeight / 2 - 110)
     }
 
-    /// Height of the device list area. Each card is about 160 points tall.
-    /// An expanded card adds its details, so the popover grows with the text
-    /// up to `maxListHeight`; only content that is longer scrolls.
-    private var listHeight: CGFloat {
-        let rows = CGFloat(model.visibleDevices.count)
-        if let expanded = model.expandedDevicePath,
-           model.visibleDevices.contains(where: { $0.path == expanded }) {
-            let expandedEstimate: CGFloat = 700
-            return min(maxListHeight, max(200, (rows - 1) * 164 + expandedEstimate + 24))
-        }
-        return min(maxListHeight, max(160, rows * 164 + 24))
-    }
 
     private var emptyState: some View {
         VStack(spacing: 8) {
@@ -144,12 +176,21 @@ struct PopoverView: View {
                 .frame(width: 36, height: 36)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text("No serial devices connected")
-                .font(.system(size: 13, weight: .medium))
-            Text("Plug in a USB-serial board or adapter. The list updates by itself when a serial port appears. USB devices without a serial port are not listed.")
-                .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            if model.devices.isEmpty {
+                Text("No serial devices connected")
+                    .font(.system(size: 13, weight: .medium))
+                Text("Plug in a USB-serial board or adapter. The list updates by itself when a serial port appears. USB devices without a serial port are not listed.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text("No serial devices shown")
+                    .font(.system(size: 13, weight: .medium))
+                Text("\(model.hiddenPorts.count) port\(model.hiddenPorts.count == 1 ? " is" : "s are") hidden by your filters. Turn on Bluetooth, virtual or system ports in Settings to see \(model.hiddenPorts.count == 1 ? "it" : "them").")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
         .padding(28)
         .frame(maxWidth: .infinity, minHeight: 170)
@@ -172,6 +213,11 @@ struct PopoverView: View {
                 NSApp.activate(ignoringOtherApps: true)
                 DispatchQueue.main.async {
                     openSettings()
+                    // The popover is a floating panel, so it would cover a
+                    // Settings window at the default place. Move Settings
+                    // beside the popover instead of forcing the popover to
+                    // close, which would eat the next menu bar click.
+                    placeSettingsWindow()
                 }
             }
             Link(destination: URL(string: "https://buymeacoffee.com/einnovoeg")!) {
@@ -187,6 +233,35 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+    }
+}
+
+extension PopoverView {
+    /// Move the Settings window to the right (or left) of the open popover.
+    /// The window may not exist yet, so try a few times over a short time.
+    fileprivate func placeSettingsWindow() {
+        for step in 0..<8 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06 * Double(step)) {
+                guard let settings = NSApp.windows.first(where: { $0.title == "serialBar Settings" }) else { return }
+                let visible = (settings.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+                let size = settings.frame.size
+                var origin = CGPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2)
+                if let popover = NSApp.windows.first(where: { $0.level.rawValue == 101 && $0.isVisible }) {
+                    let rightX = popover.frame.maxX + 12
+                    let leftX = popover.frame.minX - 12 - size.width
+                    if rightX + size.width <= visible.maxX {
+                        origin.x = rightX
+                    } else if leftX >= visible.minX {
+                        origin.x = leftX
+                    }
+                    origin.y = min(max(visible.minY + 20, popover.frame.maxY - size.height), visible.maxY - size.height - 20)
+                }
+                let target = NSRect(origin: origin, size: size)
+                if settings.frame != target {
+                    settings.setFrameOrigin(origin)
+                }
+            }
+        }
     }
 }
 
@@ -417,12 +492,24 @@ struct DetailRow: View {
             Text(label)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
-                .frame(width: 84, alignment: .leading)
+                .lineLimit(1)
+                // Wide enough for the longest label ("Interface endpoints")
+                // so labels never wrap onto a second line.
+                .frame(width: 110, alignment: .leading)
             Text(value)
                 .font(.system(size: 10.5, design: .monospaced))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Carries the measured card height from the scroll content up to the popover.
+struct DeviceListHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
@@ -456,6 +543,8 @@ struct ActionButton: View {
             )
         }
         .buttonStyle(.plain)
+        // No blue focus halo around the first button when the popover opens.
+        .focusEffectDisabled()
         .help(help)
         .onHover { hovering = $0 }
     }
@@ -488,6 +577,7 @@ struct IconButton: View {
                 )
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .help(help)
         .onHover { hovering = $0 }
     }

@@ -48,6 +48,15 @@ cannot be read from USB.
   configuration, interface number, interface class, endpoint count, serial
   type and driver bundle. They help tell two identical boards apart. The full
   registry paths are in Copy Report and `--json` (and in `--list`).
+- **Automatic updates**: there is no refresh button. The list updates by
+  itself when a serial port appears or goes away (IOKit notifications, with
+  a 2-second poll as a safety net), and each time the popover opens. When a
+  new serial device connects, an open details card closes and the list
+  scrolls to the new card.
+- **List sizing**: the popover grows to fit the cards and the open details,
+  up to about the middle of the screen, then scrolls.
+- **Settings window**: opens beside the popover so the popover does not
+  cover it, and is tall enough to show every section without scrolling.
 - **Menu bar count**: the menu bar item is a DB9 serial port icon and shows
   how many serial devices are visible.
 - **New device alert**: when a new serial device appears, you get a system
@@ -170,8 +179,14 @@ fix them is welcome: open an issue or a pull request on
 - **No 1200-baud touch.** The monitor does not offer the 1200-baud touch
   some boards use to enter their bootloader.
 - **Hot-plug detection** uses IOKit notifications, so new serial ports
-  appear at once, with a 2-second poll as a safety net. The instant update
-  was not yet checked with a real hot-plug in the running app.
+  should appear at once, with a 2-second poll as a safety net. The instant
+  update and the auto-scroll to a new card were not yet checked with a real
+  hot-plug in the running app; the poll and the card layout were checked.
+- **Only serial ports are listed.** A USB device with no `/dev/cu.*` port
+  (a Bluetooth audio adapter, a phone, a card reader) does not appear.
+- **Identical boards.** Two boards with the same USB ID show the same title
+  and ID. Open the card for the USB serial number, USB address and USB
+  location, which differ between boards and physical ports.
 - **The list opens on the device cards.** The popover and the Settings window
   were checked on one Mac with an ESP32-S3 and Bluetooth ports. Other Macs
   and other boards still need testing.

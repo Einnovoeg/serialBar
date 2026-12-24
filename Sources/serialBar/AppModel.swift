@@ -68,6 +68,9 @@ final class AppModel: ObservableObject {
     /// Path of the device card whose details are open. Lifting this state lets
     /// the popover grow so the details are visible without a tiny scroll area.
     @Published var expandedDevicePath: String?
+    /// Path of a newly connected device. The popover scrolls the card into
+    /// view once and then clears this value.
+    @Published var focusDevicePath: String?
 
     /// True when serialBar is registered to start at login.
     @Published var launchAtLogin = false
@@ -162,6 +165,11 @@ final class AppModel: ObservableObject {
         devices.filter { $0.isSystem && !$0.isBluetooth }.count
     }
 
+    /// Ports that exist but are hidden by the current filters.
+    var hiddenPorts: [SerialDevice] {
+        devices.filter { !passesFilters($0) }
+    }
+
     // MARK: - Refresh
 
     /// Read the current port list from IOKit. New visible devices get a toast
@@ -171,6 +179,12 @@ final class AppModel: ObservableObject {
 
         if let known = knownPaths {
             let newDevices = found.filter { !known.contains($0.path) && passesFilters($0) }
+            if let firstNew = newDevices.first {
+                // Collapse any open card and scroll to the new device so a
+                // hot-plugged board is visible at once.
+                expandedDevicePath = nil
+                focusDevicePath = firstNew.path
+            }
             for device in newDevices {
                 showToast("New device: \(device.name)")
                 if notifyOnNewDevice {
@@ -179,6 +193,11 @@ final class AppModel: ObservableObject {
             }
         }
         knownPaths = Set(found.map { $0.path })
+
+        // Forget an open card whose port has gone away.
+        if let expanded = expandedDevicePath, !found.contains(where: { $0.path == expanded }) {
+            expandedDevicePath = nil
+        }
 
         if found != devices {
             devices = found
