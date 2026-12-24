@@ -5,6 +5,10 @@ connected to your Mac and what they really are. It is like
 [whatcable](https://github.com/darrylmorley/whatcable) by Darryl Morley, but
 for serial ports, with extra tools for firmware development.
 
+serialBar lists serial ports only. A USB device with no serial port (for
+example a Bluetooth audio adapter, a phone or a card reader) does not
+appear in the list, because it has no `/dev/cu.*` port.
+
 When you plug in a board, serialBar shows:
 
 - Which port path it got, for example `/dev/cu.usbmodem2123401`
@@ -165,8 +169,9 @@ fix them is welcome: open an issue or a pull request on
   There is no graph view, no hex view and no decoder.
 - **No 1200-baud touch.** The monitor does not offer the 1200-baud touch
   some boards use to enter their bootloader.
-- **Hot-plug detection uses a 2-second poll.** The list can take up to two
-  seconds to update. USB notifications may be faster on some Macs.
+- **Hot-plug detection** uses IOKit notifications, so new serial ports
+  appear at once, with a 2-second poll as a safety net. The instant update
+  was not yet checked with a real hot-plug in the running app.
 - **The list opens on the device cards.** The popover and the Settings window
   were checked on one Mac with an ESP32-S3 and Bluetooth ports. Other Macs
   and other boards still need testing.

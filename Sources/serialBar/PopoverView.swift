@@ -39,6 +39,11 @@ struct PopoverView: View {
         }
         .frame(width: Theme.popoverWidth)
         .animation(.easeInOut(duration: 0.18), value: model.toast)
+        // Check once more when the popover opens. The list also updates by
+        // itself through IOKit notifications and a 2-second poll.
+        .onAppear {
+            model.refresh()
+        }
     }
 
     // MARK: - Header
@@ -60,7 +65,7 @@ struct PopoverView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            IconButton(systemName: "arrow.clockwise", help: "Refresh the device list now") {
+            IconButton(systemName: "arrow.clockwise", help: "Check for serial devices now. The list also updates by itself when a device is plugged in.") {
                 model.refresh()
                 model.showToast("Device list refreshed")
             }
@@ -141,7 +146,7 @@ struct PopoverView: View {
                 .accessibilityHidden(true)
             Text("No serial devices connected")
                 .font(.system(size: 13, weight: .medium))
-            Text("Plug in a USB-serial board or adapter. The list updates by itself every 2 seconds.")
+            Text("Plug in a USB-serial board or adapter. The list updates by itself when a serial port appears. USB devices without a serial port are not listed.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

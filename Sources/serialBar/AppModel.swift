@@ -91,6 +91,8 @@ final class AppModel: ObservableObject {
     }
 
     private var timer: Timer?
+    /// IOKit notifications for serial ports that appear or go away.
+    private var watcher: SerialWatcher?
     private var toastWorkItem: DispatchWorkItem?
     private var isSyncingLoginItem = false
     /// Paths seen on the last refresh. Nil before the first refresh, so the
@@ -115,8 +117,15 @@ final class AppModel: ObservableObject {
 
         refresh()
 
-        // Poll IOKit every two seconds. USB-serial devices can appear and
-        // disappear without a notification that is reliable for all drivers.
+        // Refresh the moment a serial port node appears or goes away.
+        watcher = SerialWatcher { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.refresh()
+            }
+        }
+
+        // Keep a 2-second poll as a safety net for drivers that do not post
+        // registry notifications for every change.
         let newTimer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refresh()
