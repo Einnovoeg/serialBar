@@ -242,14 +242,38 @@ final class SerialPort: ObservableObject {
         }
     }
 
-    /// Append received text on the main thread.
+    /// Append received text on the main thread. When time stamps are on, every
+    /// new line gets a time stamp, including lines that arrive together in one
+    /// read. `atLineStart` remembers whether the next character starts a line.
     private func receive(_ text: String) {
         guard !text.isEmpty else { return }
-        var processed = text
-        if timestamps && atLineStart {
-            processed = "[\(Self.stampFormatter.string(from: Date()))] " + processed
+        let processed: String
+        if timestamps {
+            var result = ""
+            var remaining = text[...]
+            while !remaining.isEmpty {
+                if atLineStart {
+                    result += "[\(Self.stampFormatter.string(from: Date()))] "
+                }
+                // Copy up to and including the next newline, or the rest of
+                // the text when this chunk ends in the middle of a line.
+                if let newline = remaining.firstIndex(of: "\n") {
+                    result += remaining[remaining.startIndex...newline]
+                    remaining = remaining[remaining.index(after: newline)...]
+                    atLineStart = true
+                } else {
+                    result += remaining
+                    remaining = ""
+                    atLineStart = false
+                }
+            }
+            processed = result
+        } else {
+            processed = text
+            // Track line starts even without stamps, so turning stamps on
+            // later starts cleanly at the next line.
+            atLineStart = text.hasSuffix("\n")
         }
-        atLineStart = text.hasSuffix("\n")
         bytesReceived += text.utf8.count
         output += processed
         trimOutput()
@@ -448,8 +472,9 @@ enum SerialControl {
         }
         let descriptor = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
         if descriptor < 0 {
+            // Friendly message for a busy, missing or unreadable port.
             let code = errno
-            return "Cannot open \((path as NSString).lastPathComponent): \(String(cString: strerror(code)))."
+            return SerialPortError.describe(path: path, code: code)
         }
         defer { Darwin.close(descriptor) }
         sequence.apply(to: descriptor)

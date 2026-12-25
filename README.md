@@ -1,17 +1,20 @@
 # serialBar
 
 serialBar is a small macOS menu bar app that shows the serial devices
-connected to your Mac and what they really are. It is like
-[whatcable](https://github.com/darrylmorley/whatcable) by Darryl Morley, but
-for serial ports, with extra tools for firmware development.
+connected to your Mac and what they really are. It lists serial ports only:
+a USB device with no `/dev/cu.*` port (a phone, a card reader, a Bluetooth
+audio adapter) does not appear.
 
-serialBar lists serial ports only. A USB device with no serial port (for
-example a Bluetooth audio adapter, a phone or a card reader) does not
-appear in the list, because it has no `/dev/cu.*` port.
+It was inspired by [whatcable](https://github.com/darrylmorley/whatcable) by
+Darryl Morley, which shows what a USB cable really is. serialBar applies the
+same idea to serial ports and adds tools for firmware development. No code
+from whatcable is used.
 
-When you plug in a board, serialBar shows:
+## What serialBar shows
 
-- Which port path it got, for example `/dev/cu.usbmodem2123401`
+For every serial port:
+
+- The port path, for example `/dev/cu.usbmodem2123401`
 - The bridge chip or board family, for example "Espressif USB Serial/JTAG",
   "WCH CH340 USB-UART" or "FTDI FT232R USB-UART"
 - USB vendor and product ID (`303A:1001`), manufacturer, product name and
@@ -19,47 +22,40 @@ When you plug in a board, serialBar shows:
 - USB link speed, so a bad cable or hub is easy to spot
 - The kernel driver that owns the port
 - The USB location ID
-- Bluetooth serial ports, marked as not USB. They are hidden by default.
+- Bluetooth serial ports, marked as not USB (hidden by default)
 
 serialBar never invents a board name. A CH340 or CP2102 bridge can sit on
 many different boards, so the card names the bridge and says that the board
 cannot be read from USB.
 
-## Features for firmware development
+## Features
 
 - **Copy Port**: one click copies the port path for `idf.py`, `arduino-cli`,
   `pio`, `esptool`, `avrdude`, `picotool` and other tools. The expanded card
-  also has "Copy TTY Path" and "Copy Report".
-- **Serial Monitor**: a built-in monitor window with a baud picker, DTR and
-  RTS switches, time stamps, autoscroll, clear, copy log, save log, and a
-  send field with a line ending choice (none, LF, CR, CRLF). Each port has its
-  own monitor window. The window stays open until you close it, even when the
-  port is closed or the device is unplugged.
+  also has **Copy TTY Path** and **Copy Report**.
+- **Serial Monitor**: a monitor window with a baud picker, DTR and RTS
+  switches, time stamps, autoscroll, clear, copy log, save log, and a send
+  field with a line ending choice (none, LF, CR, CRLF). Each port has its own
+  window. The window stays open until you close it, even when the port is
+  closed or the device is unplugged.
 - **Terminal**: opens Terminal.app with `screen <port> <baud>` in one click.
-  No Automation permission prompt. The script asks Terminal to close its
-  window when screen exits; this closes the window on macOS but was only
-  partly checked (an old window from a test stayed open).
+  It needs no Automation permission prompt. The script asks Terminal to close
+  its window when screen exits.
 - **Reset**: runs a reset sequence on the DTR and RTS lines. Choose the
   sequence in Settings: RTS pulse, DTR pulse, DTR + RTS reset, or DTR + RTS
-  download mode. DTR/RTS can also be toggled by hand in the monitor.
-- **Bootloader entry**: for boards with native USB, the open device card and
-  the Serial Monitor offer **1200-baud touch** and **Reboot to Bootloader**.
-  Reboot to Bootloader picks the method for the detected board: the 1200-baud
-  touch for Arduino, SAMD, RP2040, nRF52 and ESP32 TinyUSB CDC boards, or the
-  esptool USB-JTAG reset for ESP32 chips with built-in USB Serial/JTAG. USB-UART
-  bridges are not offered these actions because the bridge hides the board;
-  use Reset with the matching sequence there.
-- **More device info**: the expanded card also lists extra facts from the
-  IOKit registry: USB node name (which ends with the USB location), USB
-  address, USB version, device class, max packet size, power draw,
-  configuration, interface number, interface class, endpoint count, serial
-  type and driver bundle. They help tell two identical boards apart. The full
-  registry paths are in Copy Report and `--json` (and in `--list`).
-- **Automatic updates**: there is no refresh button. The list updates by
-  itself when a serial port appears or goes away (IOKit notifications, with
-  a 2-second poll as a safety net), and each time the popover opens. When a
-  new serial device connects, an open details card closes and the list
-  scrolls to the new card.
+  download mode. DTR and RTS can also be toggled by hand in the Monitor.
+- **Bootloader entry**: for boards with native USB, the expanded device card
+  and the Serial Monitor offer **1200-baud Touch** and **Reboot to
+  Bootloader**. See "Bootloader entry" below.
+- **More device info**: the expanded card lists extra facts from the IOKit
+  registry: USB node name, USB address, USB version, device class, max packet
+  size, power draw, configuration, interface number, interface class,
+  endpoint count, serial type and driver bundle. They help tell two identical
+  boards apart. The full registry paths are in Copy Report and `--json`.
+- **Automatic updates**: there is no refresh button. The list updates when a
+  serial port appears or goes away (IOKit notifications, with a 2-second poll
+  as a safety net), and each time the popover opens. When a new serial device
+  connects, an open details card closes and the list scrolls to the new card.
 - **List sizing**: the popover grows to fit the cards and the open details,
   up to about the middle of the screen, then scrolls.
 - **Settings window**: opens beside the popover so the popover does not
@@ -71,10 +67,10 @@ cannot be read from USB.
 - **Quit**: the power button in the popover footer quits serialBar.
 - **Command line**: `serialBar --list` and `serialBar --json` print the same
   facts for scripts and bug reports. Run `serialBar --help` for usage.
-- **Settings**: turn system ports, virtual ports and Bluetooth serial ports
-  on or off (all off by default to keep the list clean), choose the default
-  baud rate, turn new-device notifications on or off, and start serialBar at
-  login.
+- **Settings**: show or hide system ports, virtual ports and Bluetooth serial
+  ports (all hidden by default), choose the default baud rate, turn
+  new-device notifications on or off, choose the reset sequence, and start
+  serialBar at login.
 
 Every control has a tooltip on hover.
 
@@ -82,9 +78,9 @@ Every control has a tooltip on hover.
 
 The Reset button in a device card and in the Serial Monitor sends a short
 pulse on the DTR and RTS modem control lines. Boards wire these lines in
-different ways, so pick the sequence that matches your board in
-**Settings > General > Reset sequence**. The choice is saved and applies to
-both Reset buttons.
+different ways, so pick the sequence that matches your board in **Settings >
+General > Reset sequence**. The choice is saved and applies to both Reset
+buttons.
 
 | Sequence | What it does | Use it for |
 | --- | --- | --- |
@@ -96,13 +92,12 @@ both Reset buttons.
 Notes:
 
 - When the Serial Monitor is open, Reset uses the open port. It does not open
-a second handle, so it does not fail with "Resource busy".
+  a second handle, so it does not fail with "Resource busy".
 - The DTR and RTS switches in the Monitor show the line states after the
   sequence.
 - **DTR + RTS download mode** leaves the chip in its bootloader, waiting for a
   flash tool. Run **RTS pulse** or **DTR + RTS reset**, or press the board's
-  reset button, to return to firmware. On ESP32-S3 USB Serial/JTAG, **RTS
-  pulse** sets DTR high first for the same reason.
+  reset button, to return to firmware.
 - Only **RTS pulse** was checked on real hardware here (ESP32-S3). The other
   sequences use the same timings as common ESP32 tools but still need a test
   on real boards.
@@ -172,9 +167,8 @@ not. Unknown devices behind a USB-UART bridge get no Bootloader actions.
 - **Reboot to Bootloader** was checked on an ESP32-S3 with built-in USB
   Serial/JTAG (`303A:1001`). After the action, the Serial Monitor showed the
   ROM boot log `boot:0x23 (DOWNLOAD(USB/UART0))` and `waiting for download`,
-  and esptool connected with `--before no-reset`. The DTR and RTS switches
-  showed both lines released. Reset with RTS pulse was sent to leave download
-  mode.
+  and esptool connected with `--before no-reset`. Reset with RTS pulse was
+  sent to leave download mode.
 - **1200-baud touch** follows the arduino-cli, avrdude and esptool timings but
   was not yet tested on a 1200-baud board here (no Arduino, SAMD, RP2040 or
   nRF52 board was attached). Reports from those boards are very welcome.
@@ -192,7 +186,7 @@ not. Unknown devices behind a USB-UART bridge get no Bootloader actions.
    launch, right-click the app and choose **Open**, or allow it under
    System Settings > Privacy & Security.
 
-serialBar needs macOS 14 or later.
+serialBar needs macOS 14 or later. It runs on Apple Silicon and Intel Macs.
 
 ### Build from source
 
@@ -232,6 +226,8 @@ switch in the popover footer.
   you choose.
 - The Terminal action writes a small `.command` file to the temporary folder
   and opens it with Terminal.app.
+- The app uses only Apple frameworks that ship with macOS. It contains no
+  third-party code.
 
 ## If a Serial Monitor window closes
 
@@ -260,11 +256,11 @@ This is version 1.0. Several things are limited or not tested yet. Help to
 fix them is welcome: open an issue or a pull request on
 [GitHub](https://github.com/Einnovoeg/serialBar/issues).
 
-- **Not tested on real USB-UART bridges in this build.** Discovery was
-  checked on an ESP32-S3 native USB port and on Bluetooth serial ports.
-  CP210x, CH340/CH9102, FTDI, PL2303, RP2040, Arduino, micro:bit, STM32 and
-  Teensy entries exist in the catalog, but the live check covered only the
-  ESP32-S3. Reports from other boards are very useful.
+- **Not tested on real USB-UART bridges yet.** Discovery was checked on an
+  ESP32-S3 native USB port and on Bluetooth serial ports. CP210x,
+  CH340/CH9102, FTDI, PL2303, RP2040, Arduino, micro:bit, STM32 and Teensy
+  entries exist in the catalog, but the live check covered only the ESP32-S3.
+  Reports from other boards are very useful.
 - **The board behind a bridge cannot be identified.** USB only reports the
   bridge chip. serialBar says so instead of guessing.
 - **Release and production signing.** The app is signed ad-hoc, not
@@ -274,14 +270,14 @@ fix them is welcome: open an issue or a pull request on
   in Settings. Only "RTS pulse" was checked on an ESP32-S3; "DTR pulse",
   "DTR + RTS reset" and "DTR + RTS download mode" were not yet tested on real
   boards. Reports for specific boards are welcome.
-- **No data plotter or protocol decoders.** The monitor shows text only.
-  There is no graph view, no hex view and no decoder.
 - **Bootloader entry needs real-board tests.** The 1200-baud touch and
   Reboot to Bootloader actions exist for native-USB boards, but only the
   ESP32-S3 USB-JTAG reset has been checked on hardware here. Arduino, SAMD,
   RP2040 and nRF52 boards still need tests. Boards behind a USB-UART bridge
   get no Bootloader actions because the bridge hides the board; use Reset
   with the matching sequence for those.
+- **No data plotter or protocol decoders.** The monitor shows text only.
+  There is no graph view, no hex view and no decoder.
 - **Hot-plug detection** uses IOKit notifications, so new serial ports
   should appear at once, with a 2-second poll as a safety net. The instant
   update and the auto-scroll to a new card were not yet checked with a real
@@ -291,7 +287,7 @@ fix them is welcome: open an issue or a pull request on
 - **Identical boards.** Two boards with the same USB ID show the same title
   and ID. Open the card for the USB serial number, USB address and USB
   location, which differ between boards and physical ports.
-- **The list opens on the device cards.** The popover and the Settings window
+- **Tested on one Mac with one board.** The popover and the Settings window
   were checked on one Mac with an ESP32-S3 and Bluetooth ports. Other Macs
   and other boards still need testing.
 - **Monitor text is not virtualized.** Very long logs are capped at about
@@ -302,6 +298,8 @@ fix them is welcome: open an issue or a pull request on
   session or with a live virtual port.
 - **The device catalog can be incomplete.** New USB IDs are added by hand.
   Copy the device report from the app and open an issue to add yours.
+- **Terminal window closing was only partly checked.** An old Terminal
+  window from a test stayed open.
 - **Accessibility and localisation.** Labels are English only. Screen reader
   labels exist for links and buttons, but were not tested with VoiceOver.
 - **New-device notifications.** The permission prompt and the Settings switch
@@ -313,9 +311,10 @@ problem and send a pull request.
 
 ## Dependencies
 
-None beyond Apple frameworks that ship with macOS: SwiftUI, AppKit, IOKit,
-ServiceManagement, UniformTypeIdentifiers and Foundation. See
-`THIRD_PARTY_NOTICES.md`.
+None beyond the Apple frameworks that ship with macOS: SwiftUI, AppKit,
+IOKit, ServiceManagement, UserNotifications, UniformTypeIdentifiers and
+Foundation. To build from source you need the Xcode command line tools
+(Swift 5.9 or later). There are no third-party packages to install.
 
 ## Support
 
@@ -324,4 +323,4 @@ serialBar is free and open source. If it saves you time, you can
 
 ## License
 
-MIT License. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+MIT License. See `LICENSE`.

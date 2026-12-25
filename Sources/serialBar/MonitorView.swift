@@ -312,10 +312,15 @@ struct MonitorWindowView: View {
     /// on that handle and closes it; the board then comes back on a new port.
     private func runTouch1200() {
         port.lastError = nil
+        // Remember whether the monitor held the port: the touch closes an
+        // open monitor port, but leaves a closed one untouched.
+        let hadOpenPort = port.isOpen
         if let error = BootloaderControl.touch1200(path: path) {
             port.lastError = error
-        } else {
+        } else if hadOpenPort {
             showNotice("1200-baud touch sent. The board reboots into its bootloader and the monitor port closed.")
+        } else {
+            showNotice("1200-baud touch sent. Look for a new port or a bootloader drive.")
         }
     }
 

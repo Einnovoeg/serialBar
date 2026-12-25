@@ -201,11 +201,15 @@ struct PopoverView: View {
     private var footer: some View {
         HStack(spacing: 12) {
             Toggle(isOn: $model.showSystemPorts) {
-                Text(model.hiddenSystemCount > 0 ? "Show system ports (\(model.hiddenSystemCount))" : "Show system ports")
+                // Show the hidden count only while the switch is off, so the
+                // label does not count ports that are already on screen.
+                Text(!model.showSystemPorts && model.hiddenSystemCount > 0
+                     ? "Show system ports (\(model.hiddenSystemCount))"
+                     : "Show system ports")
                     .font(.system(size: 11.5))
             }
             .toggleStyle(.checkbox)
-            .help("Show built-in and virtual ports, such as the debug console and the Bluetooth incoming port")
+            .help("Show built-in system ports, such as the debug console")
             Spacer()
             IconButton(systemName: "gearshape", help: "Open settings") {
                 // Activate the accessory app first, or the Settings window opens

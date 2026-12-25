@@ -12,7 +12,7 @@ struct SettingsView: View {
         Form {
             Section("General") {
                 Toggle("Show system ports", isOn: $model.showSystemPorts)
-                    .help("Show built-in ports such as the debug console and the Bluetooth incoming port")
+                    .help("Show built-in system ports such as the debug console. Bluetooth serial ports have their own switch.")
 
                 Toggle("Show virtual ports", isOn: $model.showVirtualPorts)
                     .help("Show software-created pseudo serial ports that have no USB or Bluetooth device. Off by default to keep the list clean.")

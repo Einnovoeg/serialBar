@@ -127,6 +127,8 @@ final class MonitorWindowManager: NSObject, NSWindowDelegate {
         AppLog.monitor.notice(
             "windowWillClose: window number=\(closing.windowNumber) userRequested=\(userRequested, privacy: .public) terminating=\(self.isTerminating, privacy: .public) appActive=\(NSApp.isActive, privacy: .public) stack=\(caller, privacy: .public)"
         )
+        // The loop works on a copy of the dictionary, so removing the entry
+        // for this window here is safe. Normally this drops exactly one path.
         for (path, window) in windows where window === closing {
             windows[path] = nil
         }

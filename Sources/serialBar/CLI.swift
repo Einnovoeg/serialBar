@@ -125,6 +125,7 @@ enum CLI {
       serialBar --help          Print this help text
 
     The --list and --json flags work from a terminal and in scripts. Ports marked
-    [system] are built-in or virtual ports; the app hides them by default.
+    [system], [virtual] or [bluetooth] are hidden in the app by default; turn
+    them on in Settings.
     """
 }

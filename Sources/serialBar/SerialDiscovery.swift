@@ -23,7 +23,6 @@ enum SerialDiscovery {
         "IOUSBInterface",
         "IOUSBHostDevice",
         "IOUSBDevice",
-        "IOUSBHostDevice",
         "IOUSBFamily",
         "IOService",
         "IOPCIDevice",
