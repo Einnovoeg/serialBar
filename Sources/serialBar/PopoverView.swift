@@ -13,7 +13,6 @@ import AppKit
 /// Main content of the menu bar popover.
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
     /// Measured height of the cards inside the scroll view. The popover uses
@@ -101,9 +100,9 @@ struct PopoverView: View {
                                     model.copy(device.path, confirmation: "Port path copied")
                                 },
                                 onMonitor: {
-                                    // Bring serialBar forward so the new window is on top.
-                                    NSApp.activate(ignoringOtherApps: true)
-                                    openWindow(id: "monitor", value: device.path)
+                                    // MonitorWindowManager opens (or raises) the
+                                    // AppKit window for this port.
+                                    model.openMonitor(device.path)
                                 }
                             )
                             .id(device.path)

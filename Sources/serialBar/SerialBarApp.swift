@@ -1,7 +1,8 @@
 // SerialBarApp.swift
 //
-// App entry point. Defines the menu bar item, the Serial Monitor window
-// (one window per port path) and the Settings scene. Command line flags are
+// App entry point. Defines the menu bar item and the Settings scene. Serial
+// Monitor windows are created by MonitorWindowManager (AppKit) so their
+// lifetime does not depend on SwiftUI scene updates. Command line flags are
 // handled first so `serialBar --list` works without starting the UI.
 
 import SwiftUI
@@ -34,18 +35,6 @@ struct SerialBarApp: App {
             }
         }
         .menuBarExtraStyle(.window)
-
-        // Serial Monitor window, one for each port path passed as the value.
-        WindowGroup("Serial Monitor", id: "monitor", for: String.self) { $path in
-            if let path {
-                MonitorWindowView(path: path)
-                    .environmentObject(model)
-            } else {
-                Text("Select a port from the serialBar menu.")
-                    .padding(40)
-            }
-        }
-        .defaultSize(width: 800, height: 560)
 
         Settings {
             SettingsView()

@@ -204,6 +204,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - Serial Monitor window
+
+    /// Open the Serial Monitor window for a port path, or bring its existing
+    /// window to the front.
+    func openMonitor(_ path: String) {
+        MonitorWindowManager.shared.open(path: path, model: self)
+    }
+
     // MARK: - Feedback and clipboard
 
     /// Show a short message in the popover.
