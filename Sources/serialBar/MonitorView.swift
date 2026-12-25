@@ -78,7 +78,10 @@ struct MonitorWindowView: View {
         }
         .frame(minWidth: 720, minHeight: 440)
         .onAppear(perform: start)
-        .onDisappear { port.close() }
+        .onDisappear {
+            AppLog.monitor.notice("monitor view disappeared: closing the port")
+            port.close()
+        }
     }
 
     private func start() {

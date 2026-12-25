@@ -154,6 +154,27 @@ switch in the popover footer.
 - The Terminal action writes a small `.command` file to the temporary folder
   and opens it with Terminal.app.
 
+## If a Serial Monitor window closes
+
+Each monitor window writes its life cycle to the macOS system log: open,
+close request, close, minimize and restore. The close line also records the
+code that closed the window. To see the recent entries, run:
+
+```sh
+log show --last 1h --predicate 'subsystem == "io.github.einnovoeg.serialbar"' --style compact
+```
+
+- `userRequested=true` means the close button, Cmd+W or the accessibility
+  close action closed the window.
+- `terminating=true` means serialBar was quitting: the Quit button, Cmd+Q, or
+  a Mac restart or shutdown.
+- Any other close was not asked for. The `stack=` part names the code that
+  closed the window.
+
+The same entries appear in Console.app under "serialBar". No serial numbers
+or other private data are logged. If a window closes on its own, add the
+`windowWillClose` line to an issue.
+
 ## What does not work yet, and what needs work
 
 This is version 1.0. Several things are limited or not tested yet. Help to

@@ -55,6 +55,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// Runs for a Quit from the menu, Cmd+Q, or a system restart or shutdown.
+    /// Mark the quit before AppKit closes the monitor windows so their close
+    /// log lines say the quit was expected.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MonitorWindowManager.shared.markQuitting()
+        return .terminateNow
+    }
+
     // Do not restore the Settings or Monitor window on the next launch. A menu
     // bar utility should start with only its menu bar item.
     func applicationShouldSaveSecureApplicationState(_ app: NSApplication) -> Bool {

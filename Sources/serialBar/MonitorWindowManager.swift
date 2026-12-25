@@ -24,9 +24,19 @@ final class MonitorWindowManager: NSObject, NSWindowDelegate {
     private var windows: [String: NSWindow] = [:]
     /// Frame of the last opened window, used to cascade the next one.
     private var lastFrame: NSRect?
+    /// Windows for which AppKit asked `windowShouldClose` (close button or
+    /// Cmd+W). A close without this flag came from code or the system.
+    private var closeRequestedByUser: Set<ObjectIdentifier> = []
+    /// True while the app is quitting, so its window closes are expected.
+    private var isTerminating = false
 
-    private override init() {
-        super.init()
+    /// Mark the start of a quit. `AppDelegate.applicationShouldTerminate`
+    /// calls this on the main thread before AppKit closes the windows, so
+    /// `windowWillClose` can tell a quit from an unexpected close. A system
+    /// restart or shutdown also asks to terminate, so it is covered too.
+    func markQuitting() {
+        isTerminating = true
+        AppLog.monitor.notice("app is quitting: window closes are expected")
     }
 
     // MARK: - Open
@@ -36,6 +46,7 @@ final class MonitorWindowManager: NSObject, NSWindowDelegate {
     /// second one.
     func open(path: String, model: AppModel) {
         if let existing = windows[path] {
+            AppLog.monitor.notice("monitor open: raising existing window number=\(existing.windowNumber)")
             show(existing)
             return
         }
@@ -80,6 +91,7 @@ final class MonitorWindowManager: NSObject, NSWindowDelegate {
         lastFrame = window.frame
 
         windows[path] = window
+        AppLog.monitor.notice("monitor open: new window number=\(window.windowNumber) frame=\(NSStringFromRect(window.frame), privacy: .public)")
         show(window)
     }
 
@@ -93,12 +105,61 @@ final class MonitorWindowManager: NSObject, NSWindowDelegate {
 
     // MARK: - Close
 
-    /// Forget a window after the user closes it. The content view's
-    /// `onDisappear` closes the serial port.
+    /// AppKit asks this for a user close: the red close button or Cmd+W.
+    /// `NSWindow.close()` (for example a scene teardown by the system) skips
+    /// this method. Returning true lets the window close.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        closeRequestedByUser.insert(ObjectIdentifier(sender))
+        AppLog.monitor.notice("windowShouldClose: user close requested window number=\(sender.windowNumber)")
+        return true
+    }
+
+    /// Forget a window after it closes. The content view's `onDisappear`
+    /// closes the serial port.
+    ///
+    /// Every close is logged with its origin. A close with
+    /// `userRequested=false` and `terminating=false` did not come from the
+    /// user; the stack frames show what closed the window.
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
+        let userRequested = closeRequestedByUser.remove(ObjectIdentifier(closing)) != nil
+        let caller = Self.callerFrames()
+        AppLog.monitor.notice(
+            "windowWillClose: window number=\(closing.windowNumber) userRequested=\(userRequested, privacy: .public) terminating=\(self.isTerminating, privacy: .public) appActive=\(NSApp.isActive, privacy: .public) stack=\(caller, privacy: .public)"
+        )
         for (path, window) in windows where window === closing {
             windows[path] = nil
         }
+    }
+
+    /// Record a minimized window. A minimized window is not gone, but it
+    /// looks missing, so it is logged too.
+    func windowDidMiniaturize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow {
+            AppLog.monitor.notice("windowDidMiniaturize: window number=\(window.windowNumber)")
+        }
+    }
+
+    /// Record a window that comes back from the Dock.
+    func windowDidDeminiaturize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow {
+            AppLog.monitor.notice("windowDidDeminiaturize: window number=\(window.windowNumber)")
+        }
+    }
+
+    // MARK: - Logging helpers
+
+    /// Shorten the top stack frames of the current call. Addresses and module
+    /// load addresses are dropped so the log line stays readable.
+    private static func callerFrames(_ limit: Int = 16) -> String {
+        let frames = Thread.callStackSymbols.prefix(limit).map { line in
+            let parts = line.split(separator: " ", omittingEmptySubsequences: true)
+            // Format: index, image, address, symbol..., +, offset.
+            guard parts.count >= 4 else { return String(line.prefix(80)) }
+            return parts.dropFirst(3).joined(separator: " ")
+        }
+        let joined = frames.joined(separator: " <- ")
+        // Keep the log line readable; the first frames name the caller.
+        return joined.count > 1400 ? String(joined.prefix(1400)) + " ..." : joined
     }
 }

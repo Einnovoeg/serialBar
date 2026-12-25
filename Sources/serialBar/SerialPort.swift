@@ -216,6 +216,7 @@ final class SerialPort: ObservableObject {
     /// The device file disappeared or stopped working.
     private func handleDisconnect(code: Int32) {
         let reason = String(cString: strerror(code))
+        AppLog.monitor.notice("serial port disconnected: errno=\(code)")
         output += "\n[serialBar] Connection lost: \(reason)\n"
         lastError = "Connection lost: \(reason). The device may have been unplugged or reset."
         close()
