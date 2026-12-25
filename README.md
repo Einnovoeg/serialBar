@@ -42,6 +42,13 @@ cannot be read from USB.
 - **Reset**: runs a reset sequence on the DTR and RTS lines. Choose the
   sequence in Settings: RTS pulse, DTR pulse, DTR + RTS reset, or DTR + RTS
   download mode. DTR/RTS can also be toggled by hand in the monitor.
+- **Bootloader entry**: for boards with native USB, the open device card and
+  the Serial Monitor offer **1200-baud touch** and **Reboot to Bootloader**.
+  Reboot to Bootloader picks the method for the detected board: the 1200-baud
+  touch for Arduino, SAMD, RP2040, nRF52 and ESP32 TinyUSB CDC boards, or the
+  esptool USB-JTAG reset for ESP32 chips with built-in USB Serial/JTAG. USB-UART
+  bridges are not offered these actions because the bridge hides the board;
+  use Reset with the matching sequence there.
 - **More device info**: the expanded card also lists extra facts from the
   IOKit registry: USB node name (which ends with the USB location), USB
   address, USB version, device class, max packet size, power draw,
@@ -99,6 +106,78 @@ a second handle, so it does not fail with "Resource busy".
 - Only **RTS pulse** was checked on real hardware here (ESP32-S3). The other
   sequences use the same timings as common ESP32 tools but still need a test
   on real boards.
+
+## Bootloader entry: 1200-baud touch and reboot to bootloader
+
+Two actions put a board into its bootloader for flashing. Open the device
+card (chevron) and use the **Bootloader** buttons, or use the **Bootloader**
+menu in the Serial Monitor header. The actions appear only when serialBar
+can tell how the device enters its bootloader from its USB ID or its CDC ACM
+driver.
+
+- **1200-baud touch**: opens the port at 1200 baud 8N1, drops DTR, closes the
+  port and waits 500 ms. Boards with this bootloader reset and show up again
+  on a new port or as a bootloader drive.
+- **Reboot to Bootloader**: runs the method the detected board uses. On
+  1200-baud-touch boards this is the same touch. On ESP32 chips with built-in
+  USB Serial/JTAG it sends the esptool USB-JTAG reset sequence on DTR and RTS
+  instead, because those chips do not use the 1200-baud touch.
+
+If the Serial Monitor has the port open, both actions use the open port. The
+1200-baud touch closes it, so the monitor shows **Closed**; the board then
+comes back on a new port path. The DTR and RTS switches show the line states
+after a sequence.
+
+### Boards that use the 1200-baud touch
+
+| Board family | What happens |
+| --- | --- |
+| Arduino Leonardo, Micro, Pro Micro, Flora and other ATmega32U4 boards with the Caterina bootloader (for example `2341:8036`) | Resets into Caterina and shows up as a new USB port for a few seconds. Flash the new port. |
+| Arduino Zero, MKR series, Nano 33 IoT, Adafruit Feather M0/M4 and other SAMD21/SAMD51 boards with the Arduino or Adafruit SAMD core | Resets into the SAM-BA or UF2 bootloader on a new port. Double-tap reset is the manual fallback. |
+| Raspberry Pi Pico, Pico 2 and other RP2040/RP2350 boards with the Arduino-Pico core, the pico-sdk `stdio_usb` USB stack, or CircuitPython | Reboots into BOOTSEL and shows the `RP2040` / `RP2350` drive. |
+| Adafruit nRF52840 and nRF52833 boards with the Adafruit nRF52 Arduino core or CircuitPython | Resets into the UF2 bootloader. Some bootloader versions show only a CDC port; double-tap reset shows the drive. |
+| ESP32-S2/S3 boards in USB-OTG CDC (TinyUSB) mode, for example the arduino-esp32 `USB-OTG CDC (TinyUSB)` upload mode (`303A:0002`) | Resets into download mode. |
+
+### Boards that do not use the 1200-baud touch
+
+- **ESP32-S3, C3, C6, H2 and newer with built-in USB Serial/JTAG**
+  (`303A:1001`). Use **Reboot to Bootloader**: it sends the esptool USB-JTAG
+  reset and the chip waits in download mode. To run the firmware again, use
+  **Reset** with **RTS pulse** (the default), or press reset.
+- **Classic ESP32 and ESP8266 boards with a USB-UART bridge** (CP210x, CH340,
+  FTDI). These use the DTR/RTS auto-reset circuit. serialBar cannot see the
+  board behind the bridge, so no Bootloader action appears. Choose **DTR +
+  RTS download mode** in Settings and use **Reset** for the bootloader, or
+  **DTR + RTS reset** to boot the firmware.
+- **Arduino Uno, Nano, Mega and other AVR boards with a separate USB-UART
+  chip**. DTR pulses the reset pin; there is no 1200-baud touch.
+- **Teensy 3.x/4.x**. The sketch reboots into HalfKay at 134 baud, or with
+  the Program button. serialBar does not send the Teensy reboot request.
+- **STM32 boards with the STM32duino core**. Enter DFU with the BOOT0 pin and
+  reset, or with an ST-Link. The core has no 1200-baud touch.
+- **BBC micro:bit (DAPLink)**. Flash by dragging a file to the `MICROBIT`
+  drive; a serial BREAK resets the target.
+- **Stock MicroPython on RP2040** does not enable the 1200-baud touch unless
+  the firmware is built with `MICROPY_HW_USB_CDC_1200BPS_TOUCH`. Use
+  `machine.bootloader()` or hold BOOTSEL while plugging in.
+- **Boards without native USB**, and firmware that does not implement the
+  touch. Nothing happens; use the board's boot button.
+
+Other native USB CDC devices (driver `AppleUSBACMData`) get the 1200-baud
+touch because their firmware may implement it. Nothing happens when it does
+not. Unknown devices behind a USB-UART bridge get no Bootloader actions.
+
+### Testing status
+
+- **Reboot to Bootloader** was checked on an ESP32-S3 with built-in USB
+  Serial/JTAG (`303A:1001`). After the action, the Serial Monitor showed the
+  ROM boot log `boot:0x23 (DOWNLOAD(USB/UART0))` and `waiting for download`,
+  and esptool connected with `--before no-reset`. The DTR and RTS switches
+  showed both lines released. Reset with RTS pulse was sent to leave download
+  mode.
+- **1200-baud touch** follows the arduino-cli, avrdude and esptool timings but
+  was not yet tested on a 1200-baud board here (no Arduino, SAMD, RP2040 or
+  nRF52 board was attached). Reports from those boards are very welcome.
 
 ## Install
 
@@ -197,8 +276,12 @@ fix them is welcome: open an issue or a pull request on
   boards. Reports for specific boards are welcome.
 - **No data plotter or protocol decoders.** The monitor shows text only.
   There is no graph view, no hex view and no decoder.
-- **No 1200-baud touch.** The monitor does not offer the 1200-baud touch
-  some boards use to enter their bootloader.
+- **Bootloader entry needs real-board tests.** The 1200-baud touch and
+  Reboot to Bootloader actions exist for native-USB boards, but only the
+  ESP32-S3 USB-JTAG reset has been checked on hardware here. Arduino, SAMD,
+  RP2040 and nRF52 boards still need tests. Boards behind a USB-UART bridge
+  get no Bootloader actions because the bridge hides the board; use Reset
+  with the matching sequence for those.
 - **Hot-plug detection** uses IOKit notifications, so new serial ports
   should appear at once, with a 2-second poll as a safety net. The instant
   update and the auto-scroll to a new card were not yet checked with a real

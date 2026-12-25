@@ -2,8 +2,9 @@
 //
 // The Serial Monitor window. It opens the selected port at the default baud
 // rate, shows incoming text, lets the user send text with a chosen line
-// ending, toggles DTR/RTS and timestamps, copies or saves the log, and pulses
-// RTS to reset the board.
+// ending, toggles DTR/RTS and timestamps, copies or saves the log, runs the
+// reset sequence, and offers the Bootloader actions (1200-baud touch, reboot
+// to bootloader) for boards that use them.
 //
 // Every control has a `.help(...)` tooltip.
 
@@ -41,6 +42,9 @@ struct MonitorWindowView: View {
     @State private var sendText = ""
     @State private var lineEnding: LineEnding = .newline
     @State private var autoscroll = true
+    /// Short green status line shown after Reset or a bootloader action.
+    @State private var notice: String?
+    @State private var noticeWorkItem: DispatchWorkItem?
 
     private var device: SerialDevice? {
         model.devices.first { $0.path == path }
@@ -57,6 +61,22 @@ struct MonitorWindowView: View {
             toolbar
             Divider()
             outputArea
+            if let notice {
+                Divider()
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.system(size: 11))
+                    Text(notice)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Color.green.opacity(0.08))
+            }
             if let error = port.lastError {
                 Divider()
                 HStack(spacing: 6) {
@@ -120,11 +140,41 @@ struct MonitorWindowView: View {
                 port.close()
             }
             ActionButton(title: "Reset", systemImage: "arrow.counterclockwise", help: "Run the reset sequence chosen in Settings: \(model.resetSequence.title)") {
+                port.lastError = nil
                 if let error = SerialControl.performReset(path: path, sequence: model.resetSequence) {
                     port.lastError = error
                 } else {
-                    model.showToast("Reset sent: \(model.resetSequence.title)")
+                    showNotice("Reset sent: \(model.resetSequence.title)")
                 }
+            }
+            // Bootloader actions appear only for boards whose entry method
+            // serialBar can select from the USB identity.
+            if let device, let method = device.bootloaderMethod {
+                Menu {
+                    if device.supportsTouch1200 {
+                        Button("1200-baud Touch") { runTouch1200() }
+                    }
+                    Button("Reboot to Bootloader") { runRebootToBootloader(method) }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("Bootloader")
+                            .font(.system(size: 11, weight: .medium))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.07)))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(method == .espUSBJTAGReset
+                      ? "Bootloader actions: send the USB-JTAG reset so the chip waits in download mode"
+                      : "Bootloader actions: 1200-baud touch or reboot to bootloader")
             }
         }
         .padding(.horizontal, 14)
@@ -254,6 +304,46 @@ struct MonitorWindowView: View {
         guard !sendText.isEmpty || !lineEnding.suffix.isEmpty else { return }
         port.send(sendText + lineEnding.suffix)
         sendText = ""
+    }
+
+    // MARK: - Bootloader actions
+
+    /// 1200-baud touch. When the monitor holds the port open, the touch runs
+    /// on that handle and closes it; the board then comes back on a new port.
+    private func runTouch1200() {
+        port.lastError = nil
+        if let error = BootloaderControl.touch1200(path: path) {
+            port.lastError = error
+        } else {
+            showNotice("1200-baud touch sent. The board reboots into its bootloader and the monitor port closed.")
+        }
+    }
+
+    /// Run the bootloader method for the detected board: the 1200-baud touch,
+    /// or the USB-JTAG download reset for ESP32 chips with built-in USB
+    /// Serial/JTAG.
+    private func runRebootToBootloader(_ method: BootloaderMethod) {
+        switch method {
+        case .touch1200:
+            runTouch1200()
+        case .espUSBJTAGReset:
+            guard let device else { return }
+            port.lastError = nil
+            if let error = BootloaderControl.rebootToBootloader(device: device) {
+                port.lastError = error
+            } else {
+                showNotice("USB-JTAG download reset sent. The chip waits in download mode; press Reset to boot the firmware again.")
+            }
+        }
+    }
+
+    /// Show a green status line under the log for four seconds.
+    private func showNotice(_ message: String) {
+        noticeWorkItem?.cancel()
+        notice = message
+        let work = DispatchWorkItem { self.notice = nil }
+        noticeWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
     }
 
     // MARK: - Save log

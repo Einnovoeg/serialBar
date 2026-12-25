@@ -3,7 +3,8 @@
 // The menu bar popover: header, device cards, empty state, footer and toast.
 // Each device card shows the hardware name, the port path and quick actions:
 // copy the port path, open the Serial Monitor, open Terminal with screen,
-// pulse RTS to reset, and expand extra USB facts.
+// run a reset sequence, and expand extra USB facts plus the Bootloader
+// actions (1200-baud touch, reboot to bootloader) for boards that use them.
 //
 // Every control has a `.help(...)` tooltip.
 
@@ -391,6 +392,72 @@ struct DeviceCard: View {
         }
     }
 
+    // MARK: Bootloader actions
+
+    /// 1200-baud touch and Reboot to Bootloader, shown only for boards whose
+    /// bootloader entry serialBar can select.
+    @ViewBuilder
+    private var bootloaderSection: some View {
+        if let method = device.bootloaderMethod {
+            Divider()
+            Text("Bootloader")
+                .font(.system(size: 11, weight: .semibold))
+            HStack(spacing: 6) {
+                if device.supportsTouch1200 {
+                    ActionButton(
+                        title: "1200-baud Touch",
+                        systemImage: "waveform.path",
+                        help: "Open the port at 1200 baud, drop DTR and close it. Arduino, SAMD, RP2040, nRF52 and ESP32 TinyUSB CDC boards reboot into their bootloader, and the port or drive changes."
+                    ) {
+                        touch1200()
+                    }
+                }
+                ActionButton(
+                    title: "Reboot to Bootloader",
+                    systemImage: "arrow.triangle.2.circlepath",
+                    help: rebootHelp(method)
+                ) {
+                    rebootToBootloader()
+                }
+            }
+        }
+    }
+
+    /// Tooltip text for Reboot to Bootloader, per method.
+    private func rebootHelp(_ method: BootloaderMethod) -> String {
+        switch method {
+        case .touch1200:
+            return "Reboot into the bootloader with the 1200-baud touch that this board uses"
+        case .espUSBJTAGReset:
+            return "Send the esptool USB-JTAG reset sequence. The ESP32 stops its firmware and waits in download mode for a flash tool."
+        }
+    }
+
+    private func touch1200() {
+        actionError = nil
+        if let error = BootloaderControl.touch1200(path: device.path) {
+            actionError = error
+        } else {
+            model.showToast("1200-baud touch sent. Look for a new port or bootloader drive.")
+        }
+    }
+
+    private func rebootToBootloader() {
+        actionError = nil
+        if let error = BootloaderControl.rebootToBootloader(device: device) {
+            actionError = error
+        } else {
+            switch device.bootloaderMethod {
+            case .touch1200:
+                model.showToast("Rebooting into the bootloader (1200-baud touch). Look for a new port or drive.")
+            case .espUSBJTAGReset:
+                model.showToast("USB-JTAG download reset sent. Use Reset to boot firmware again.")
+            case .none:
+                break
+            }
+        }
+    }
+
     // MARK: Expanded details
 
     private var details: some View {
@@ -422,6 +489,7 @@ struct DeviceCard: View {
             if let driver = device.driver {
                 DetailRow(label: "Driver", value: driver)
             }
+            bootloaderSection
             if !device.facts.isEmpty {
                 Text("More device info")
                     .font(.system(size: 11, weight: .semibold))

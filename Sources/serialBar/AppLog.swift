@@ -18,4 +18,6 @@ import os
 enum AppLog {
     /// Monitor window lifecycle and serial port events.
     static let monitor = Logger(subsystem: "io.github.einnovoeg.serialbar", category: "monitor")
+    /// 1200-baud touch and reboot-to-bootloader actions.
+    static let bootloader = Logger(subsystem: "io.github.einnovoeg.serialbar", category: "bootloader")
 }

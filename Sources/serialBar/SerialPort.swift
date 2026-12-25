@@ -4,8 +4,11 @@
 // (8N1, no flow control, no echo), reads bytes with a DispatchSource, keeps the
 // text in `output`, and sends bytes back to the device.
 //
-// Two small helpers live here too:
+// Helpers that live here too:
+//   - SerialPort.configureRaw: shared raw 8N1 port setup (also used by the
+//     1200-baud touch in Bootloader.swift).
 //   - ResetSequence / SerialControl.performReset: reset pulses on DTR and RTS.
+//   - Bootloader actions: USB-JTAG reset and 1200-baud touch on an open port.
 //   - TerminalLauncher: opens Terminal with `screen <port> <baud>`.
 
 import Foundation
@@ -27,11 +30,11 @@ final class SerialPort: ObservableObject {
     @Published var timestamps = false
     /// DTR handshake line state. Many boards wire DTR to reset.
     @Published var dtr = true {
-        didSet { if dtr != oldValue { applyModemLines() } }
+        didSet { if dtr != oldValue && !suppressModemUpdates { applyModemLines() } }
     }
     /// RTS handshake line state. Many boards wire RTS to EN / reset.
     @Published var rts = true {
-        didSet { if rts != oldValue { applyModemLines() } }
+        didSet { if rts != oldValue && !suppressModemUpdates { applyModemLines() } }
     }
 
     /// Open monitor ports, keyed by device path. The Reset action uses the
@@ -40,6 +43,9 @@ final class SerialPort: ObservableObject {
     static var active: [String: SerialPort] = [:]
 
     private var fd: Int32 = -1
+    /// Set while the DTR/RTS switch values are synced after a line sequence,
+    /// so the value change does not write the lines a second time.
+    private var suppressModemUpdates = false
     private var currentPath: String?
     private var readSource: DispatchSourceRead?
     private let readQueue = DispatchQueue(label: "io.github.einnovoeg.serialbar.read")
@@ -69,45 +75,11 @@ final class SerialPort: ObservableObject {
         // Ask for exclusive access so other programs do not fight for bytes.
         _ = ioctl(descriptor, UInt(TIOCEXCL))
 
-        var options = termios()
-        if tcgetattr(descriptor, &options) != 0 {
-            let code = errno
+        if let error = SerialPort.configureRaw(fd: descriptor, baud: baud) {
             Darwin.close(descriptor)
-            lastError = "Cannot read port settings: \(String(cString: strerror(code)))."
+            lastError = error
             return
         }
-
-        // Raw mode: 8 data bits, no parity, 1 stop bit, no flow control.
-        cfmakeraw(&options)
-        options.c_cflag |= tcflag_t(CLOCAL | CREAD)
-        options.c_cflag &= ~tcflag_t(CSTOPB | PARENB | CRTSCTS)
-        options.c_cflag &= ~tcflag_t(CSIZE)
-        options.c_cflag |= tcflag_t(CS8)
-        options.c_iflag &= ~tcflag_t(IXON | IXOFF | IXANY | INLCR | ICRNL | IGNCR | ISTRIP)
-        options.c_oflag &= ~tcflag_t(OPOST)
-        options.c_lflag &= ~tcflag_t(ECHO | ECHONL | ICANON | ISIG | IEXTEN)
-
-        // Non-blocking read: return at once when no bytes are waiting.
-        withUnsafeMutablePointer(to: &options.c_cc) { pointer in
-            pointer.withMemoryRebound(to: cc_t.self, capacity: Int(NCCS)) { controlCharacters in
-                controlCharacters[Int(VMIN)] = 0
-                controlCharacters[Int(VTIME)] = 0
-            }
-        }
-
-        guard cfsetspeed(&options, speed_t(baud)) == 0 else {
-            let code = errno
-            Darwin.close(descriptor)
-            lastError = "Cannot set \(baud) baud: \(String(cString: strerror(code)))."
-            return
-        }
-        guard tcsetattr(descriptor, TCSANOW, &options) == 0 else {
-            let code = errno
-            Darwin.close(descriptor)
-            lastError = "Cannot apply port settings: \(String(cString: strerror(code)))."
-            return
-        }
-        tcflush(descriptor, TCIOFLUSH)
 
         fd = descriptor
         currentPath = path
@@ -145,16 +117,97 @@ final class SerialPort: ObservableObject {
         }
     }
 
+    /// Put a descriptor into raw 8N1 mode at the given baud rate. Returns nil
+    /// on success or an error message. Shared by `open` and the 1200-baud
+    /// touch, so both use exactly the same port settings.
+    static func configureRaw(fd: Int32, baud: Int) -> String? {
+        var options = termios()
+        if tcgetattr(fd, &options) != 0 {
+            return "Cannot read port settings: \(String(cString: strerror(errno)))."
+        }
+
+        // Raw mode: 8 data bits, no parity, 1 stop bit, no flow control.
+        cfmakeraw(&options)
+        options.c_cflag |= tcflag_t(CLOCAL | CREAD)
+        options.c_cflag &= ~tcflag_t(CSTOPB | PARENB | CRTSCTS)
+        options.c_cflag &= ~tcflag_t(CSIZE)
+        options.c_cflag |= tcflag_t(CS8)
+        options.c_iflag &= ~tcflag_t(IXON | IXOFF | IXANY | INLCR | ICRNL | IGNCR | ISTRIP)
+        options.c_oflag &= ~tcflag_t(OPOST)
+        options.c_lflag &= ~tcflag_t(ECHO | ECHONL | ICANON | ISIG | IEXTEN)
+
+        // Non-blocking read: return at once when no bytes are waiting.
+        withUnsafeMutablePointer(to: &options.c_cc) { pointer in
+            pointer.withMemoryRebound(to: cc_t.self, capacity: Int(NCCS)) { controlCharacters in
+                controlCharacters[Int(VMIN)] = 0
+                controlCharacters[Int(VTIME)] = 0
+            }
+        }
+
+        guard cfsetspeed(&options, speed_t(baud)) == 0 else {
+            return "Cannot set \(baud) baud: \(String(cString: strerror(errno)))."
+        }
+        guard tcsetattr(fd, TCSANOW, &options) == 0 else {
+            return "Cannot apply port settings: \(String(cString: strerror(errno)))."
+        }
+        tcflush(fd, TCIOFLUSH)
+        return nil
+    }
+
     /// Run a reset sequence on the open port. Returns nil on success or an
     /// error message on failure. The DTR and RTS switches follow the final
     /// line states of the sequence.
     func applyReset(_ sequence: ResetSequence) -> String? {
         guard fd >= 0 else { return "The port is not open." }
         sequence.apply(to: fd)
-        let final = sequence.finalLines
-        if dtr != final.dtr { dtr = final.dtr }
-        if rts != final.rts { rts = final.rts }
+        syncLineSwitches(dtr: sequence.finalLines.dtr, rts: sequence.finalLines.rts)
         return nil
+    }
+
+    /// Run the USB Serial/JTAG bootloader reset on the open port and update
+    /// the DTR/RTS switches to the final line states (both released). Returns
+    /// nil on success or an error message.
+    func applyBootloaderReset() -> String? {
+        guard fd >= 0 else { return "The port is not open." }
+        BootloaderMethod.espUSBJTAGReset.apply(to: fd)
+        syncLineSwitches(dtr: false, rts: false)
+        AppLog.bootloader.notice("USB-JTAG bootloader reset sent on the open monitor port")
+        return nil
+    }
+
+    /// 1200-baud touch on the open monitor port: switch to 1200 baud, drop
+    /// DTR, wait briefly and close the port. The board resets into its
+    /// bootloader and normally comes back on a new port path. Returns nil on
+    /// success or an error message.
+    func touch1200() -> String? {
+        guard fd >= 0 else { return "The port is not open." }
+        var options = termios()
+        guard tcgetattr(fd, &options) == 0 else {
+            let code = errno
+            return "Cannot read port settings: \(String(cString: strerror(code)))."
+        }
+        guard cfsetspeed(&options, speed_t(1200)) == 0, tcsetattr(fd, TCSANOW, &options) == 0 else {
+            let code = errno
+            return "Cannot set 1200 baud: \(String(cString: strerror(code)))."
+        }
+        var bit = TIOCM_DTR
+        _ = ioctl(fd, UInt(TIOCMBIC), &bit)
+        syncLineSwitches(dtr: false, rts: rts)
+        usleep(100_000)
+        close()
+        usleep(500_000)
+        AppLog.bootloader.notice("1200-baud touch sent on the open monitor port: port closed")
+        return nil
+    }
+
+    /// Update the DTR/RTS switch values after a line sequence without writing
+    /// the lines again (a second write could glitch the board).
+    private func syncLineSwitches(dtr newDTR: Bool, rts newRTS: Bool) {
+        guard dtr != newDTR || rts != newRTS else { return }
+        suppressModemUpdates = true
+        dtr = newDTR
+        rts = newRTS
+        suppressModemUpdates = false
     }
 
     // MARK: - Reading
